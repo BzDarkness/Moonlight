@@ -2,6 +2,24 @@
 
 Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
+## Novidades da versão 1.9.4 — VPN sem instalar nada 🛡✨
+
+- **O OpenVPN vem dentro do launcher** (instalador oficial 2.7.9, `Assets/openvpn`). Na primeira vez que você clica em **Conectar**, ele se instala sozinho: é só aceitar o pedido de administrador do Windows. Não precisa baixar nem instalar nada antes.
+- Se o OpenVPN já estiver instalado no PC, o launcher usa o que já existe.
+- **Botão "🗑 Desinstalar VPN"** na aba VPN: desliga a VPN, remove o OpenVPN do PC e apaga os arquivos da VPN do launcher (`%AppData%\\MoonlightLauncher\\vpn`). Ele só aparece se o OpenVPN estiver instalado. Se o OpenVPN já existia antes do launcher, o aviso da confirmação diz isso.
+- Aviso de licença: o OpenVPN é software livre (GPLv2) da OpenVPN Inc.; o instalador é distribuído sem alterações.
+
+## Novidades da versão 1.9.3 — Sessão VPN 🛡🌐
+
+- **Nova sessão "VPN"** no menu lateral (e no menu do tema PS1). Abas: **⭐ Melhores**, **🏙 São Paulo** e **🗽 Estados Unidos**.
+- O launcher baixa a lista pública do VPN Gate (só servidores do Brasil e dos EUA), **mede o ping de cada um daqui do seu PC** e mostra **só os 5 melhores** de cada região (menor ping + maior velocidade). O melhor ganha ⭐.
+- Em **São Paulo** só aparecem servidores que realmente estão em São Paulo naquela hora; se não houver nenhum rápido, o launcher avisa em vez de mostrar outro lugar.
+- **Conectar / Desligar** com um clique. Precisa do **OpenVPN Community** instalado (se faltar, o launcher oferece abrir a página de download). O Windows pede permissão de administrador ao conectar; para desligar não precisa de nada. Fechando o launcher a VPN é desligada.
+- **"Usar meu perfil .ovpn"**: conecta num servidor seu (ou de um provedor pago) importando o arquivo.
+- Mostra o estado ("Conectando…", "VPN conectada") e o seu IP novo depois de conectar.
+- Aviso: os servidores do VPN Gate são de voluntários. Não digite senhas importantes com a VPN ligada.
+- O modo **Leve** (janelinha simples) não tem a aba VPN.
+
 ## Novidades da versão 1.8.9 — Compartilhar tela de verdade 🖥️📞
 
 - **Janelinha "Configurar compartilhamento"** ao clicar em 🖥: resolução (**4K, 1080p, 720p, 480p**), quadros por segundo (**15, 30, 60**) e "Compartilhar áudio". **1080p, 4K e 60 fps só com o Golden Moon**: sem ele essas opções mostram um 🔒 e levam para a aba Golden Moon. Sem o Golden Moon o máximo é 720p e 30 fps.

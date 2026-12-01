@@ -256,7 +256,7 @@ public partial class MainWindow
     private static readonly (string Label, string Tag)[] Ps1Items =
     {
         ("JOGAR", "Play"), ("MODS", "Mods"), ("CONTAS", "Accounts"), ("SKINS", "Skins"), ("PASTAS", "Folders"),
-        ("AMIGOS", "Friends"), ("AJUSTES", "Settings"), ("GOLDEN MOON", "Golden"), ("SAIR", "Exit")
+        ("AMIGOS", "Friends"), ("VPN", "Vpn"), ("AJUSTES", "Settings"), ("GOLDEN MOON", "Golden"), ("SAIR", "Exit")
     };
 
     // ---------- Montagem das telas (feita uma vez só) ----------
@@ -332,7 +332,7 @@ public partial class MainWindow
         _ps1Menu.Children.Add(_ps1LogoHost);
 
         // Botões do menu (as categorias de verdade do launcher).
-        var list = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(46, 262, 0, 0) };
+        var list = new StackPanel { HorizontalAlignment = HorizontalAlignment.Left, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(46, 246, 0, 0) };
         for (var i = 0; i < Ps1Items.Length; i++)
         {
             var row = Ps1MakeRow(Ps1Items[i].Label, Ps1Items[i].Tag, i);
@@ -700,6 +700,7 @@ public partial class MainWindow
         "Skins" => "SKINS",
         "Folders" => "PASTAS",
         "Friends" => "AMIGOS",
+        "Vpn" => "VPN",
         "Settings" => "AJUSTES",
         "Golden" => "GOLDEN MOON",
         _ => ""
