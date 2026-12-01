@@ -3100,7 +3100,7 @@
                                     <TextBlock Text="ℹ  Como funciona" FontSize="14" FontWeight="Bold"/>
                                     <TextBlock TextWrapping="Wrap" FontSize="12.5" Margin="0,6,0,0"
                                                Foreground="{DynamicResource Muted}"
-                                               Text="O launcher procura servidores públicos (VPN Gate), mede o ping de cada um daqui do seu PC e mostra só os melhores. Na primeira vez o launcher instala o OpenVPN sozinho; o Windows pede permissão de administrador para instalar e para conectar. Se não quiser mais a VPN, o botão "Desinstalar VPN" remove tudo do PC. Os servidores são de voluntários: não digite senhas importantes (banco, e-mail) com a VPN ligada."/>
+                                               Text="O launcher procura servidores públicos (VPN Gate), mede o ping de cada um daqui do seu PC e mostra só os melhores. Na primeira vez o launcher instala o OpenVPN sozinho; o Windows pede permissão de administrador para instalar e para conectar. Se não quiser mais a VPN, o botão &quot;Desinstalar VPN&quot; remove tudo do PC. Os servidores são de voluntários: não digite senhas importantes (banco, e-mail) com a VPN ligada."/>
                                 </StackPanel>
                             </Border>
                         </StackPanel>
