@@ -116,7 +116,7 @@ internal static class LiteDialogs
 
     // ---------- Contas ----------
 
-    public static void Accounts(LiteWindow owner, MainWindow main)
+    public static void Accounts(Window owner, MainWindow main, Action refreshOwner)
     {
         var w = NewDialog(owner, "Contas", 440);
         var stack = new StackPanel { Margin = new Thickness(22, 18, 22, 18) };
@@ -147,7 +147,7 @@ internal static class LiteDialogs
             var active = main.LiteActiveAccount;
             list.SelectedItem = items.FirstOrDefault(i => ((Account)i.Value!).Key == active?.Key);
             updating = false;
-            owner.RefreshAccounts();
+            refreshOwner();
         }
 
         list.SelectionChanged += (_, _) =>
@@ -155,7 +155,7 @@ internal static class LiteDialogs
             if (updating) return;
             if ((list.SelectedItem as LiteItem)?.Value is not Account a) return;
             main.LiteSelectAccount(a);
-            owner.RefreshAccounts();
+            refreshOwner();
         };
 
         var remove = MakeButton("Remover a conta escolhida", false);

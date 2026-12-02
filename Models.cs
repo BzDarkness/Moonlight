@@ -29,7 +29,9 @@ public class AppState
     public string ActiveKey { get; set; } = "";
     public string ClientToken { get; set; } = Guid.NewGuid().ToString("N");
     public string CurseForgeKey { get; set; } = "";
-    public string PerfMode { get; set; } = "Auto"; // Auto | Full | Light
+    public string PerfMode { get; set; } = "Auto"; // Auto | Full | Light | Beautiful
+    public bool BeautyPt { get; set; } = true;     // modo Beautiful: legendas dos mods traduzidas para português
+    public bool BeautyFx { get; set; } = true;     // modo Beautiful: estrelas e brilhos de fundo animados
     public string Theme { get; set; } = "Default"; // Default | Light | Dark | Midnight
     public string GoldenCode { get; set; } = "";   // código de ativação do Golden Moon
     public bool GoldPalettesOn { get; set; }       // usar as paletas personalizadas (só com o Golden Moon)
@@ -39,8 +41,7 @@ public class AppState
     public string GoldColor2 { get; set; } = "#FF8F00";
     public string AppIcon { get; set; } = "";      // ícone do aplicativo (só com o Golden Moon). Vazio = o original
     public string MoonIcon { get; set; } = "";     // "mini lua" da barra lateral e da abertura (só com o Golden Moon)
-    public string SkyStyle { get; set; } = "Stars"; // fundo: Stars (estrelado) | Soft (suave, parado) | Clean (limpo)
-    public bool SideIconsOnly { get; set; }        // barra lateral só com ícones
+    public string SplashIcon { get; set; } = "";   // logo da tela de abertura: "" = original, chave de ícone ou "custom" (imagem do jogador)
     public bool ModsDetailed { get; set; }         // aba Mods no modo detalhado (cartões com banner)
     public bool AutoUpdate { get; set; } = true;   // baixar e instalar novas versões do launcher sozinho
     public string AppliedUpdate { get; set; } = "";    // última versão que o launcher já baixou/aplicou (evita atualizar em loop se o .exe da Release tiver versão menor que a tag)

@@ -29,6 +29,7 @@ public partial class App : Application
         {
             LauncherLog.Write("ERRO NÃO TRATADO (interface)", ev.Exception);
             ev.Handled = true;
+            StartupSplash.Abort(); // a tela de carregamento não pode ficar na frente da mensagem de erro
 
             // Só 1 aviso por vez e no máximo 3 por execução (evita a enxurrada de janelas).
             if (_showingError || _errorCount >= 3) return;
@@ -67,6 +68,11 @@ public partial class App : Application
         Updater.CleanupLeftovers(); // apaga o .exe antigo de uma atualização anterior
         Perf.Initialize(); // modo de desempenho (antes de qualquer janela abrir)
         ThemeManager.Initialize(); // tema e cores (antes de qualquer janela abrir)
+
+        // Tela de abertura com a barra de carregamento: abre ANTES de a janela principal começar a ser montada,
+        // e roda numa thread própria para a barra andar suave mesmo com o launcher ocupado.
+        StartupSplash.Start();
+        StartupSplash.Report(10, "Iniciando…");
 
         base.OnStartup(e);
     }

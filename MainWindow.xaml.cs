@@ -81,11 +81,14 @@ public partial class MainWindow : Window
 
     public MainWindow()
     {
+        StartupSplash.Report(22, "Carregando a interface…");
         Ps1.On = ThemeManager.Ps1;   // tema secreto estava ligado na última vez?
         Ps1.RegisterHandlers();
         _startLite = Perf.Setting == "Light"; // modo Leve escolhido: abre só a janelinha leve
+        _startBeauty = Perf.Setting == "Beautiful"; // modo Beautiful escolhido: abre só a janela bonita
         InitializeComponent();
-        if (_startLite) PrepareLiteStart();
+        StartupSplash.Report(40, "Preparando o Minecraft…");
+        if (_startLite || _startBeauty) PrepareLiteStart();
 
         _path = new MinecraftPath(_root);
         _launcher = new MinecraftLauncher(_path);
@@ -105,20 +108,104 @@ public partial class MainWindow : Window
 
     // ---------- Inicialização ----------
 
+    // Lista de versões guardada no disco: a próxima abertura já mostra tudo na hora, sem esperar a internet.
+    private static string VersionsCacheFile => IOPath.Combine(AppDataDir, "MoonlightLauncher", "versions-cache.txt");
+
+    private static List<string> LoadCachedVersionNames()
+    {
+        try
+        {
+            if (File.Exists(VersionsCacheFile))
+            {
+                var names = File.ReadAllLines(VersionsCacheFile)
+                    .Select(l => l.Trim())
+                    .Where(n => VanillaName.IsMatch(n))
+                    .ToList();
+                if (names.Count > 20) return names;   // cache pequeno demais = suspeito: ignora
+            }
+        }
+        catch { /* sem cache: usa a lista embutida */ }
+        return new List<string>();
+    }
+
+    // Monta _releases a partir dos nomes (cache, internet ou lista embutida): acrescenta as extras, corta o que passa
+    // da MaxMc e ordena da mais nova para a mais antiga.
+    private void BuildReleaseList(IEnumerable<string> names)
+    {
+        var list = names.Where(n => VanillaName.IsMatch(n)).Distinct().ToList();
+        if (list.Count == 0) list = BuiltInReleases.ToList(); // sem cache e sem internet: usa a lista embutida
+
+        foreach (var extra in ExtraVersions)
+            if (!list.Contains(extra)) list.Add(extra);
+
+        _releases = list
+            .Where(n => AtMost(n, MaxMc)) // nada acima da 26.3
+            .Select(n => (Name: n, Ver: Version.TryParse(n, out var v) ? v : new Version(0, 0)))
+            .OrderByDescending(x => x.Ver)
+            .Select(x => x.Name)
+            .ToList();
+    }
+
+    // Atualiza a lista pela internet SEM travar nada: a tela já está aberta com a lista guardada.
+    // Se vier algo novo, a lista se atualiza sozinha e grava o cache para a próxima vez.
+    private async Task RefreshVersionsInBackgroundAsync()
+    {
+        try
+        {
+            async Task<List<string>> Fetch()
+            {
+                var all = await _launcher.GetAllVersionsAsync();
+                return all.Select(v => v.Name).Where(n => VanillaName.IsMatch(n)).ToList();
+            }
+
+            var names = await Task.Run(Fetch);
+            if (names.Count == 0) return;
+
+            try
+            {
+                Directory.CreateDirectory(IOPath.GetDirectoryName(VersionsCacheFile)!);
+                File.WriteAllLines(VersionsCacheFile, names);
+            }
+            catch { /* o cache é opcional */ }
+
+            var before = _releases;
+            BuildReleaseList(names);
+            if (!before.SequenceEqual(_releases)) ApplyLoader(); // chegou versão nova: a lista se atualiza sozinha
+        }
+        catch (Exception ex)
+        {
+            LauncherLog.Write("Lista de versões: não consegui atualizar pela internet (continua com a guardada)", ex);
+            if (!_busy && StatusText.Text == "Pronto.")
+                StatusText.Text = "Sem internet: usando a lista de versões guardada.";
+        }
+    }
+
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
-        // Abertura: janela branca balançando/tremendo. Fica no mínimo ~1,8 s, depois abre soltando brilhinhos.
-        // (No modo leve: só um clarão rápido, sem tremor e sem brilhinhos.)
-        // Se as versões demorarem, abre mesmo assim aos 4,5 s.
-        var ps1Start = Ps1.On; // tema PlayStation 1: abertura própria no lugar da janela branca
-        var splashMin = ps1Start ? Task.CompletedTask : Task.Delay(Perf.Light ? 600 : 1800);
-        var splashCap = new DispatcherTimer { Interval = TimeSpan.FromSeconds(4.5) };
-        splashCap.Tick += (_, _) =>
+        try
         {
-            splashCap.Stop();
-            _ = FinishSplashAsync();
-        };
-        if (!ps1Start) splashCap.Start();
+            await StartupAsync();
+        }
+        catch (Exception ex)
+        {
+            // Qualquer erro na abertura: a tela de carregamento NUNCA pode ficar presa na frente do launcher.
+            LauncherLog.Write("Erro ao abrir o launcher", ex);
+        }
+        finally
+        {
+            await StartupSplash.FinishAsync();
+            if (!_splashStarted && !_startLite && !_startBeauty && !Ps1.On) RevealMainWindow();
+            else if (!IsVisible && ((_startLite && _lite == null) || (_startBeauty && _beauty == null))) ShowFullWindow();
+        }
+    }
+
+    private async Task StartupAsync()
+    {
+        // Abertura: a janelinha com a barra de carregamento (StartupSplash) já está na tela; aqui só avançamos a barra.
+        // A janela principal fica invisível até ela terminar e então entra suave. Nada treme.
+        // As versões aparecem na hora (cache do disco ou lista embutida); a internet só atualiza depois, em segundo plano.
+        StartupSplash.Report(52, "Preparando a interface…");
+        var ps1Start = Ps1.On; // tema PlayStation 1: abertura própria depois da tela de carregamento
 
         InitSpace();
         InitSettingsPage();
@@ -126,18 +213,13 @@ public partial class MainWindow : Window
         InitModsExtras();
         InitPlayView();
         RecoverModpackSession();
+        RefreshSplashLogoPreview();
         VersionText.Text = Updater.CurrentText;
-        if (ps1Start)
+        StartupSplash.Report(64, "Carregando contas…");
+
+        if (ps1Start || _startLite || _startBeauty)
         {
-            Splash.Visibility = Visibility.Collapsed;
-            _splashDone = true;
-            _splashStarted = true;
-            Ps1Apply(true, true);
-            PlayWindowIntro();
-        }
-        else if (_startLite)
-        {
-            // Modo leve: a janela grande não faz abertura nenhuma (ela nem aparece).
+            // Nesses modos a janela grande nunca faz abertura (ela nem aparece).
             Splash.Visibility = Visibility.Collapsed;
             _splashDone = true;
             _splashStarted = true;
@@ -145,42 +227,20 @@ public partial class MainWindow : Window
         }
         else
         {
-            PrepareIntro();
-            PlayWindowIntro();
-            StartIntroShake();
+            PrepareIntro(); // menus invisíveis; entram em cascata quando a abertura terminar
         }
+
         // O controle de RAM só vai até o que o PC aguenta com segurança (antes ia até 16 GB em qualquer PC).
         RamSlider.Maximum = Perf.MaxGameRamMb;
         RamSlider.Value = Math.Clamp(_state.Ram, 1024, (int)RamSlider.Maximum);
         RefreshAccountsUi();
         InitFriends();
         QueueShortcutSync(); // atalho na área de trabalho (1ª abertura)
-        if (_startLite) EnterLiteMode(); // a janelinha leve já abre; as versões chegam nela quando carregarem
 
-        try
-        {
-            var all = await _launcher.GetAllVersionsAsync();
-            _releases = all.Select(v => v.Name).Where(n => VanillaName.IsMatch(n)).ToList();
-            StatusText.Text = "Pronto.";
-        }
-        catch (Exception ex)
-        {
-            StatusText.Text = "Erro ao carregar versões (sem internet?): " + ex.Message;
-        }
-
-        if (_releases.Count == 0) _releases = BuiltInReleases.ToList(); // sem internet: usa a lista embutida
-
-        foreach (var extra in ExtraVersions)
-            if (!_releases.Contains(extra)) _releases.Add(extra);
-
-        _releases = _releases.Where(n => AtMost(n, MaxMc)).ToList(); // nada acima da 26.3
-
-        _releases = _releases
-            .Select(n => (Name: n, Ver: Version.TryParse(n, out var v) ? v : new Version(0, 0)))
-            .OrderByDescending(x => x.Ver)
-            .Select(x => x.Name)
-            .ToList();
-
+        // ---------- Versões: na hora ----------
+        StartupSplash.Report(78, "Carregando versões…");
+        BuildReleaseList(LoadCachedVersionNames());
+        StatusText.Text = "Pronto.";
         _ready = true;
 
         foreach (var rb in LoaderPanel.Children.OfType<RadioButton>())
@@ -189,10 +249,29 @@ public partial class MainWindow : Window
 
         ApplyLoader();
         if (_loader is Loader.OptiFine or Loader.ForgeOptiFine) _ = EnsureOptiFineCatalogAsync();
+        _ = RefreshVersionsInBackgroundAsync();
 
-        await splashMin;
-        splashCap.Stop();
-        await FinishSplashAsync();
+        StartupSplash.Report(94, "Quase pronto…");
+        await StartupSplash.FinishAsync();
+
+        // ---------- A tela de carregamento terminou: agora a interface aparece ----------
+        if (ps1Start)
+        {
+            Ps1Apply(true, true);
+            PlayWindowIntro();
+        }
+        else if (_startLite)
+        {
+            EnterLiteMode(); // a janelinha leve já abre com as versões na lista
+        }
+        else if (_startBeauty)
+        {
+            EnterBeautyMode(); // idem para a janela Beautiful
+        }
+        else
+        {
+            RevealMainWindow();
+        }
 
         _ = AfterStartupUpdateAsync(); // aviso de "atualizado" + vigia novas versões (não trava nada sem internet)
         _ = Dispatcher.BeginInvoke(() => Perf.TrimMemory(), DispatcherPriority.ApplicationIdle);
@@ -312,14 +391,14 @@ public partial class MainWindow : Window
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (PagePlay == null || PageAccounts == null || PageSkins == null || PageFolders == null ||
-            PageMods == null || PageSettings == null || PageGolden == null || PageFriends == null) return;
+            PageMods == null || PageSettings == null || PageGolden == null || PageFriends == null || PageVpn == null) return;
         var tag = (sender as RadioButton)?.Tag?.ToString();
 
         var pages = new (FrameworkElement Page, string Tag)[]
         {
             (PagePlay, "Play"), (PageMods, "Mods"), (PageAccounts, "Accounts"),
             (PageSkins, "Skins"), (PageFolders, "Folders"), (PageSettings, "Settings"),
-            (PageGolden, "Golden"), (PageFriends, "Friends")
+            (PageGolden, "Golden"), (PageFriends, "Friends"), (PageVpn, "Vpn")
         };
 
         foreach (var (page, t) in pages)
@@ -337,6 +416,7 @@ public partial class MainWindow : Window
         if (tag != "Mods") SetModsBars(true, instant: true); // título volta ao normal nas outras abas
         SetSettingsTimer(tag == "Settings");
         if (tag == "Mods") EnterModsPage();
+        if (tag == "Vpn") VpnOnEnter();
         if (tag == "Golden" && _splashDone) ShowGoldenFx(false); // animação com todos os benefícios
         if (Ps1.On && tag != null) Ps1SetHeaderFor(tag);
     }
@@ -431,6 +511,7 @@ public partial class MainWindow : Window
 
         RebuildVersionCards(); // visão detalhada (cartões com banner); não faz nada na visão em lista
         _lite?.RefreshVersions(); // interface leve: atualiza a lista dela também
+        _beauty?.RefreshVersions(); // modo Beautiful também
     }
 
     private void SearchBox_TextChanged(object sender, TextChangedEventArgs e)
@@ -460,6 +541,7 @@ public partial class MainWindow : Window
     {
         // Interface leve: a janela grande está escondida, então o aviso aparece numa janelinha da interface leve.
         if (_lite != null) return Task.FromResult(_lite.ShowMessage(title, message, details, buttons));
+        if (_beauty != null) return Task.FromResult(_beauty.ShowMessage(title, message, details, buttons));
 
         _popupTcs?.TrySetResult("close");
 
@@ -794,6 +876,10 @@ public partial class MainWindow : Window
         if (_lite != null)
         {
             _lite.Reappear(); // interface leve: a janelinha volta, a grande continua escondida
+        }
+        else if (_beauty != null)
+        {
+            _beauty.Reappear(); // modo Beautiful: a janela bonita volta, a grande continua escondida
         }
         else
         {

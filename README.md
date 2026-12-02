@@ -2,14 +2,41 @@
 
 Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
-## Interface principal mais limpa 🌙
+## Novidades da versão 1.9.6 — Abertura nova + versões na hora ⚡🌙
 
-- **Barra lateral nova:** ícones de linha (Segoe MDL2) no lugar dos emojis, item ativo com destaque suave e uma barrinha de cor. Sem brilhos e sem animações de hover (mais leve).
-- **Página Jogar mais arrumada:** a busca e o seletor Lista/Detalhado ficam na mesma linha, sobrando mais espaço para as versões.
-- **Ajustes → Personalizar → Aparência (novo):**
-  - **Fundo:** Estrelado (céu animado), Suave (luzes e estrelas paradas, sem animação) ou Limpo (só o degradê do tema).
-  - **Barra lateral:** Ícones e nomes, ou Só ícones (barra mais estreita).
-  - Vale na hora e fica salvo (`SkyStyle` e `SideIconsOnly` no settings.json). As paletas Golden Moon continuam exclusivas, como antes.
+- **Nova tela de abertura** (`StartupSplash.cs`): uma janelinha escura com o **logo do launcher** e uma **barra de carregamento de verdade**, em violeta → rosa. O título mostra a porcentagem e a etapa, como em `Moonlight Launcher :: 96% :: Carregando versões…`. Ela roda numa thread própria, então a barra anda suave mesmo com o launcher ocupado. Dá para arrastar, minimizar e fechar.
+- **Sem tremedeira:** a janela branca balançando sumiu. Ao clicar em **Jogar**, o launcher agora só afunda um pouquinho e desaparece com um fade suave. Quando a abertura termina, os menus entram em cascata soltando brilhinhos.
+- **Logo trocável:** **Ajustes → Personalizar → 🖼 Logo da abertura** (e, no modo Beautiful, **Ajustes → 🖼 Logo da abertura**). Escolha um dos ícones prontos ou **uma imagem sua** (PNG, JPG, ICO…) e use **▶ Ver a abertura** para testar. A escolha fica em `settings.json` (`SplashIcon`) e a imagem sua em `%AppData%\MoonlightLauncher\logo-custom.png`. Não precisa do Golden Moon.
+- **Versões aparecem na hora:** antes o launcher esperava a internet baixar a lista de versões para mostrar qualquer coisa (e, sem internet boa, ela demorava ou ficava vazia). Agora a lista abre **instantânea** (cache em `%AppData%\MoonlightLauncher\versions-cache.txt`, ou a lista embutida na primeira vez) e é atualizada **em segundo plano**; se sair versão nova, a lista se atualiza sozinha.
+- **Listas mais rápidas:** o launcher não lê mais, a cada troca de modo, o `.json` grande do Forge/NeoForge de cada versão instalada (só quando o arquivo muda).
+- **Minecraft mais leve:** opções de JVM mais afinadas (G1GC com pausas curtas, referências em paralelo, menos RAM com textos repetidos). Só entram se a versão não definir o seu próprio coletor de lixo.
+
+## Novidades da versão 1.9.5 — Modo Beautiful 🌸✨
+
+- **Novo modo "Beautiful"** em **Ajustes → 🌸 Beautiful** (ao lado de Automático, Completo e Leve). O launcher troca a janela grande por uma interface nova, bem mais bonita e cheia de detalhes (`BeautifulWindow.cs`). Para voltar, escolha outro modo em **Ajustes** (dentro da própria janela Beautiful).
+- **Visual:** céu estrelado com estrelas que piscam, brilhos lentos de fundo, estrelas cadentes raras, menu lateral de vidro e cartões que aparecem em sequência. Tudo pausa sozinho quando a janela fica escondida ou minimizada. Dá para desligar os efeitos em Ajustes.
+- **Troca de abas animada:** a "pílula" do menu desliza (com um leve quique) até a aba escolhida; a página antiga sai deslizando e a nova entra com fade, deslize e zoom suave. Atalhos **Ctrl+1 a Ctrl+5**.
+- **Abas:** Início (saudação, lua flutuante, números e dica), Jogar (conta, modo, versão, RAM e progresso), Versões (cartões com busca e filtro "Baixadas ✔"), Mods e Ajustes.
+- **Mods com legendas em português:** na aba Mods, o seletor **🇧🇷 Português / 🇺🇸 English** troca só a **descrição** de cada mod. **O nome do mod nunca é traduzido** (nem quando aparece dentro da descrição). Passe o mouse na descrição para ver o original em inglês. As traduções ficam guardadas em `%AppData%\MoonlightLauncher\traducoes-pt.json`, então o que já foi traduzido abre na hora e sem internet. Mods, Modpacks, Texturas e Shaders; Modrinth e CurseForge; instalação com um clique (com dependências).
+- Funciona como o modo Leve: jogar, instalar, avisos e a volta do launcher quando o Minecraft fecha continuam iguais. O modo fica salvo e o launcher abre direto nele.
+
+## Novidades da versão 1.9.4 — VPN sem instalar nada 🛡✨
+
+- **O OpenVPN vem dentro do launcher** (instalador oficial 2.7.9, `Assets/openvpn`). Na primeira vez que você clica em **Conectar**, ele se instala sozinho: é só aceitar o pedido de administrador do Windows. Não precisa baixar nem instalar nada antes.
+- Se o OpenVPN já estiver instalado no PC, o launcher usa o que já existe.
+- **Botão "🗑 Desinstalar VPN"** na aba VPN: desliga a VPN, remove o OpenVPN do PC e apaga os arquivos da VPN do launcher (`%AppData%\\MoonlightLauncher\\vpn`). Ele só aparece se o OpenVPN estiver instalado. Se o OpenVPN já existia antes do launcher, o aviso da confirmação diz isso.
+- Aviso de licença: o OpenVPN é software livre (GPLv2) da OpenVPN Inc.; o instalador é distribuído sem alterações.
+
+## Novidades da versão 1.9.3 — Sessão VPN 🛡🌐
+
+- **Nova sessão "VPN"** no menu lateral (e no menu do tema PS1). Abas: **⭐ Melhores**, **🏙 São Paulo** e **🗽 Estados Unidos**.
+- O launcher baixa a lista pública do VPN Gate (só servidores do Brasil e dos EUA), **mede o ping de cada um daqui do seu PC** e mostra **só os 5 melhores** de cada região (menor ping + maior velocidade). O melhor ganha ⭐.
+- Em **São Paulo** só aparecem servidores que realmente estão em São Paulo naquela hora; se não houver nenhum rápido, o launcher avisa em vez de mostrar outro lugar.
+- **Conectar / Desligar** com um clique. Precisa do **OpenVPN Community** instalado (se faltar, o launcher oferece abrir a página de download). O Windows pede permissão de administrador ao conectar; para desligar não precisa de nada. Fechando o launcher a VPN é desligada.
+- **"Usar meu perfil .ovpn"**: conecta num servidor seu (ou de um provedor pago) importando o arquivo.
+- Mostra o estado ("Conectando…", "VPN conectada") e o seu IP novo depois de conectar.
+- Aviso: os servidores do VPN Gate são de voluntários. Não digite senhas importantes com a VPN ligada.
+- O modo **Leve** (janelinha simples) não tem a aba VPN.
 
 ## Novidades da versão 1.8.9 — Compartilhar tela de verdade 🖥️📞
 

@@ -9,7 +9,7 @@
     <RootNamespace>MoonlightLauncher</RootNamespace>
     <AssemblyName>MoonlightLauncher</AssemblyName>
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
-    <Version>1.9.2</Version>
+    <Version>1.9.6</Version>
     <!-- ATENÇÃO: não use InvariantGlobalization=true. O WPF precisa da cultura "en-us" para montar os
          templates dos controles; com ela ligada dá XamlParseException e os menus/listas/skins quebram. -->
     <InvariantGlobalization>false</InvariantGlobalization>
@@ -49,6 +49,8 @@
     <Resource Include="Assets\ps1\*.wav" />
     <Resource Include="Assets\ps1\*.mp4" />
     <Resource Include="Assets\lite\*.jpg" />
+    <!-- Instalador oficial do OpenVPN (GPLv2), embutido: a VPN se instala sozinha na primeira vez. -->
+    <EmbeddedResource Include="Assets\openvpn\OpenVPN-2_7_9-I002-amd64.msi" LogicalName="MoonlightLauncher.OpenVPN.msi" />
   </ItemGroup>
 
 </Project>

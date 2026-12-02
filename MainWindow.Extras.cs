@@ -24,7 +24,7 @@ public partial class MainWindow
     /// <summary>Para ou volta com o céu conforme a janela, o tema e a aba aberta.</summary>
     private void SyncSky()
     {
-        if (_renderPaused || _onModsTab || SkyClean || SkySoft || ThemeManager.SkyOpacity < 0.01) _bg?.Pause(); else _bg?.Resume();
+        if (_renderPaused || _onModsTab || ThemeManager.SkyOpacity < 0.01) _bg?.Pause(); else _bg?.Resume();
     }
     private bool _splashStarted;
     private bool _settingsReady;
@@ -42,11 +42,11 @@ public partial class MainWindow
         _bg = new SpaceBackground(StarCanvas, StarCanvasNear, SparkleCanvas,
             new[] { Blob1T, Blob2T, Blob3T }, MoonT, LogoT,
             new (Border, TranslateTransform)[] { (Shoot1, Shoot1T), (Shoot2, Shoot2T) });
-        _bg.Build(Perf.Light || SkySoft);
+        _bg.Build(Perf.Light);
 
         Perf.Changed += () => Dispatcher.Invoke(() =>
         {
-            _bg?.Build(Perf.Light || SkySoft);
+            _bg?.Build(Perf.Light);
             SyncSky();
             ApplyLightRendering();
             UpdatePerfTexts();
@@ -90,7 +90,7 @@ public partial class MainWindow
 
     private void ParallaxStep()
     {
-        if (_renderPaused || _onModsTab || Perf.Light || SkyClean || SkySoft || _bg == null || ThemeManager.SkyOpacity < 0.01 || WindowRoot.ActualWidth < 10) return;
+        if (_renderPaused || _onModsTab || Perf.Light || _bg == null || ThemeManager.SkyOpacity < 0.01 || WindowRoot.ActualWidth < 10) return;
         if (!CursorUtil.TryGetPosition(WindowRoot, out var p)) return;
 
         var nx = Math.Clamp(p.X / WindowRoot.ActualWidth * 2 - 1, -1.2, 1.2);
@@ -118,25 +118,18 @@ public partial class MainWindow
             Dispatcher.BeginInvoke(() => Perf.TrimMemory(), DispatcherPriority.ApplicationIdle);
     }
 
-    // ---------- Abertura: janela branca balançando e tremendo; depois abre soltando brilhinhos ----------
+    // ---------- Depois da abertura: a janela principal entra suave, os menus em cascata soltando brilhinhos ----------
 
-    private async Task FinishSplashAsync()
+    private void RevealMainWindow()
     {
         if (_splashStarted) return;
         _splashStarted = true;
 
-        if (_introShaking)
-        {
-            _introFinal = true;
-            _introTargetAmp = IntroFinalAmp;   // o tremor fica MUITO forte um instante antes de abrir
-            await Task.Delay(750);
-            StopIntroShake();
-        }
-
+        PlayWindowIntro();
         HideSplash();
     }
 
-    // ---------- Animação ao abrir o Minecraft: treme, fica branco e some ----------
+    // ---------- Animação ao abrir o Minecraft: o launcher afunda um pouquinho e some com um fade (sem tremer) ----------
 
     private async Task PlayLaunchAnimationAsync()
     {
@@ -148,56 +141,32 @@ public partial class MainWindow
             return;
         }
 
+        if (_beauty != null)
+        {
+            _beauty.OnGameStarted(); // modo Beautiful: some com um desvanecer suave
+            return;
+        }
+
         if (WindowState == WindowState.Minimized || double.IsNaN(Left) || double.IsNaN(Top))
         {
             Hide();
             return;
         }
 
-        // Modo leve: sem tremor e sem clarão, o launcher só some.
+        // Modo leve: o launcher só some.
         if (Perf.Light)
         {
             Hide();
             return;
         }
 
-        var startLeft = Left;
-        var startTop = Top;
-        const int shakeMs = 850;
-
-        try
-        {
-            FlashOverlay.Visibility = Visibility.Visible;
-            FlashOverlay.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(shakeMs))
-            {
-                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
-            });
-
-            var rnd = new Random();
-            var sw = System.Diagnostics.Stopwatch.StartNew();
-            while (sw.ElapsedMilliseconds < shakeMs && id == _launchAnimId)
-            {
-                var t = sw.ElapsedMilliseconds / (double)shakeMs;
-                var amp = 4 + 22 * t; // vai tremendo cada vez mais forte
-                Left = startLeft + (rnd.NextDouble() * 2 - 1) * amp;
-                Top = startTop + (rnd.NextDouble() * 2 - 1) * amp;
-                await Task.Delay(16);
-            }
-        }
-        finally
-        {
-            Left = startLeft;
-            Top = startTop;
-        }
-
-        if (id != _launchAnimId) return;
-
-        // Tudo branco por um instante e então some.
-        await Task.Delay(140);
-        if (id != _launchAnimId) return;
-
         var tcs = new TaskCompletionSource();
-        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(320));
+        var ease = new CubicEase { EasingMode = EasingMode.EaseIn };
+        var sink = new DoubleAnimation(1, 0.96, TimeSpan.FromMilliseconds(380)) { EasingFunction = ease };
+        WindowScale.BeginAnimation(ScaleTransform.ScaleXProperty, sink);
+        WindowScale.BeginAnimation(ScaleTransform.ScaleYProperty, sink);
+
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(380)) { EasingFunction = ease };
         fade.Completed += (_, _) => tcs.TrySetResult();
         BeginAnimation(OpacityProperty, fade);
         await tcs.Task;
@@ -206,7 +175,7 @@ public partial class MainWindow
         Hide();
     }
 
-    // Quando o jogo fecha: tira o branco e o launcher volta suave.
+    // Quando o jogo fecha: o launcher volta suave.
     private void RestoreAfterGame()
     {
         _launchAnimId++; // cancela qualquer animação ainda rodando
@@ -279,9 +248,24 @@ public partial class MainWindow
         SaveState();
         Perf.Apply(mode);
 
-        // "Leve" troca a janela grande pela interface leve; qualquer outro modo volta para a completa.
-        if (mode == "Light") EnterLiteMode();
-        else ExitLiteMode();
+        // "Leve" troca a janela grande pela interface leve; "Beautiful" pela janela bonita; qualquer outro volta para a completa.
+        if (mode == "Light")
+        {
+            ExitBeautyMode(false);
+            EnterLiteMode();
+        }
+        else if (mode == "Beautiful")
+        {
+            ExitLiteMode(false);
+            EnterBeautyMode();
+        }
+        else
+        {
+            var wasAlt = _lite != null || _beauty != null;
+            ExitLiteMode(false);
+            ExitBeautyMode(false);
+            if (wasAlt) ShowFullWindow();
+        }
     }
 
     private void UpdatePerfTexts()

@@ -48,7 +48,7 @@ public partial class MainWindow
         Dispatcher.BeginInvoke(() => Perf.TrimMemory(), DispatcherPriority.ApplicationIdle);
     }
 
-    private void ExitLiteMode()
+    private void ExitLiteMode(bool showFull = true)
     {
         var l = _lite;
         if (l == null) return;
@@ -56,7 +56,7 @@ public partial class MainWindow
         _lite = null;
         l.Switching = true; // fechar a janelinha agora não fecha o launcher
         try { l.Close(); } catch { /* */ }
-        ShowFullWindow();
+        if (showFull) ShowFullWindow();
     }
 
     private void ShowFullWindow()

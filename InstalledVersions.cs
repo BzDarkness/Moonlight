@@ -29,6 +29,8 @@ public partial class MainWindow
     // ForgeOptiFine usa a mesma instalação do Forge.
     private static Loader KindFor(Loader l) => l == Loader.ForgeOptiFine ? Loader.Forge : l;
 
+    private static readonly Dictionary<string, (DateTime Stamp, string? Mc)> McOfJson = new();
+
     // Olha a pasta versions e descobre o que já está baixado (Vanilla, Fabric, Forge, NeoForge).
     // As instalações valem para QUALQUER conta: a pasta .minecraft é compartilhada.
     private List<LocalVersion> ScanLocalVersions()
@@ -63,14 +65,27 @@ public partial class MainWindow
             string? mc = null;
             try
             {
-                using var doc = JsonDocument.Parse(File.ReadAllText(jsonPath));
-                foreach (var prop in new[] { "inheritsFrom", "jar" })
+                // O json do Forge/NeoForge é grande: só é lido de novo quando o arquivo muda (a lista abre bem mais rápido).
+                var stamp = File.GetLastWriteTimeUtc(jsonPath);
+                (DateTime Stamp, string? Mc) hit;
+                bool cached;
+                lock (McOfJson) cached = McOfJson.TryGetValue(jsonPath, out hit) && hit.Stamp == stamp;
+                if (cached)
                 {
-                    if (doc.RootElement.TryGetProperty(prop, out var p) && p.ValueKind == JsonValueKind.String)
+                    lock (McOfJson) mc = McOfJson[jsonPath].Mc;
+                }
+                else
+                {
+                    using var doc = JsonDocument.Parse(File.ReadAllText(jsonPath));
+                    foreach (var prop in new[] { "inheritsFrom", "jar" })
                     {
-                        mc = p.GetString();
-                        break;
+                        if (doc.RootElement.TryGetProperty(prop, out var p) && p.ValueKind == JsonValueKind.String)
+                        {
+                            mc = p.GetString();
+                            break;
+                        }
                     }
+                    lock (McOfJson) McOfJson[jsonPath] = (stamp, mc);
                 }
             }
             catch

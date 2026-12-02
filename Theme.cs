@@ -328,7 +328,6 @@ public partial class MainWindow
         BuildIconPickers();
         ThemeManager.Changed += () => Dispatcher.Invoke(() => OnThemeChanged());
 
-        SyncAppearanceUi();
         _themeUiReady = true;
         OnThemeChanged();
         UpdateGoldenUi();
@@ -339,7 +338,7 @@ public partial class MainWindow
     {
         if (SkyHost == null || ThemeInfo == null) return;
 
-        var skyOn = ThemeManager.SkyOpacity > 0.01 && !SkyClean;
+        var skyOn = ThemeManager.SkyOpacity > 0.01;
         SkyHost.Visibility = skyOn ? Visibility.Visible : Visibility.Collapsed;
         SkyHost.Opacity = ThemeManager.SkyOpacity;
         SyncSky();

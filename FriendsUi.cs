@@ -908,6 +908,7 @@ public partial class MainWindow
     public void OpenFriendChat(string id)
     {
         if (_lite != null) { _lite.Reappear(); return; } // interface leve: não tem tela de amigos
+        if (_beauty != null) { _beauty.Reappear(); return; } // modo Beautiful também não tem
         if (!IsVisible) { Show(); RestoreAfterGame(); }
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();

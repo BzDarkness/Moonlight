@@ -6,58 +6,11 @@ using SPath = System.Windows.Shapes.Path;
 
 namespace MoonlightLauncher;
 
-// Abertura do launcher: a janela aparece toda branca, balançando e tremendo na tela; quando ela abre,
-// os menus entram em cascata e cada um solta brilhinhos (estrelinhas) na hora em que aparece.
+// Efeitos depois da abertura: quando a tela de carregamento (StartupSplash.cs) termina, os menus entram em cascata
+// e cada um solta brilhinhos (estrelinhas) na hora em que aparece. A janela NÃO treme mais.
 public partial class MainWindow
 {
-    // ---------- Tremor e balanço da janela ----------
-
-    private EventHandler? _introShakeHandler;
-    private bool _introShaking;
-    private bool _introFinal;                                   // true = última sacudida, antes de abrir
-    private const double IntroStartAmp = 7;                      // força do tremor logo que a janela aparece
-    private const double IntroFinalAmp = 34;                     // força do tremor um instante antes de abrir
-    private double _introAmp = IntroStartAmp, _introTargetAmp = IntroStartAmp;
-    private double _introBaseLeft, _introBaseTop;
     private readonly Random _introRnd = new();
-
-    private void StartIntroShake()
-    {
-        // No modo leve a janela não balança (mexer a janela a cada quadro pesa em PC fraco).
-        if (Perf.Light) return;
-        if (_introShaking || WindowState != WindowState.Normal || double.IsNaN(Left) || double.IsNaN(Top)) return;
-
-        _introBaseLeft = Left;
-        _introBaseTop = Top;
-        _introShaking = true;
-        var sw = Stopwatch.StartNew();
-
-        _introShakeHandler = (_, _) =>
-        {
-            var t = sw.Elapsed.TotalSeconds;
-
-            // A força vai subindo sozinha enquanto a abertura dura; no fim ela dispara.
-            if (!_introFinal) _introTargetAmp = IntroStartAmp + Math.Min(11, t * 6);
-
-            _introAmp += (_introTargetAmp - _introAmp) * 0.18;
-            var sway = Math.Sin(t * 11.0) * _introAmp * 1.6;                       // balança de um lado para o outro
-            var bob = Math.Sin(t * 8.3) * _introAmp * 0.7;                         // sobe e desce
-            var jitter = _introAmp * 0.9;                                          // tremedeira rápida
-            Left = _introBaseLeft + sway + (_introRnd.NextDouble() * 2 - 1) * jitter;
-            Top = _introBaseTop + bob + (_introRnd.NextDouble() * 2 - 1) * jitter;
-        };
-        CompositionTarget.Rendering += _introShakeHandler;
-        Closed += (_, _) => StopIntroShake(false);
-    }
-
-    private void StopIntroShake(bool restore = true)
-    {
-        if (!_introShaking) return;
-        _introShaking = false;
-        if (_introShakeHandler != null) CompositionTarget.Rendering -= _introShakeHandler;
-        _introShakeHandler = null;
-        if (restore) { Left = _introBaseLeft; Top = _introBaseTop; }
-    }
 
     // ---------- Brilhinhos ----------
 

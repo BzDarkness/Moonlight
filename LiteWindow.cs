@@ -99,7 +99,7 @@ public sealed class LiteWindow : Window
 
     // ---------- Visual ----------
 
-    private static BitmapImage? LoadImage(string uri, int decodeWidth)
+    internal static BitmapImage? LoadImage(string uri, int decodeWidth)
     {
         try
         {
@@ -121,13 +121,13 @@ public sealed class LiteWindow : Window
 
     private static BitmapImage? LoadBackground() => LoadImage("pack://application:,,,/Assets/lite/bg.jpg", 1280);
 
-    private static Style ParseStyle(string xaml, params (string Key, string Value)[] map)
+    internal static Style ParseStyle(string xaml, params (string Key, string Value)[] map)
     {
         foreach (var (k, v) in map) xaml = xaml.Replace(k, v);
         return (Style)XamlReader.Parse(xaml);
     }
 
-    private const string Ns = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
+    internal const string Ns = "xmlns=\"http://schemas.microsoft.com/winfx/2006/xaml/presentation\" xmlns:x=\"http://schemas.microsoft.com/winfx/2006/xaml\"";
 
     // Botão chapado (usado nas janelinhas): fundo, fundo ao passar o mouse e ao apertar.
     private const string FlatButtonXaml = @"
@@ -239,7 +239,7 @@ public sealed class LiteWindow : Window
         ParseStyle(AccentButtonXaml, ("@R", radius), ("@GLOW", glow));
 
     // Lista suspensa escura (Conta / Modo / Versão).
-    private const string ComboXaml = @"
+    internal const string ComboXaml = @"
 <Style " + Ns + @" TargetType=""ComboBox"">
   <Setter Property=""Foreground"" Value=""#F2F4FF""/>
   <Setter Property=""Background"" Value=""#2AFFFFFF""/>
@@ -293,7 +293,7 @@ public sealed class LiteWindow : Window
   </Setter>
 </Style>";
 
-    private const string ComboItemXaml = @"
+    internal const string ComboItemXaml = @"
 <Style " + Ns + @" TargetType=""ComboBoxItem"">
   <Setter Property=""Foreground"" Value=""#F2F4FF""/>
   <Setter Property=""Padding"" Value=""11,8""/>
@@ -317,7 +317,7 @@ public sealed class LiteWindow : Window
   </Setter>
 </Style>";
 
-    private const string CheckXaml = @"
+    internal const string CheckXaml = @"
 <Style " + Ns + @" TargetType=""CheckBox"">
   <Setter Property=""Foreground"" Value=""#DCE0F5""/>
   <Setter Property=""Cursor"" Value=""Hand""/>
@@ -349,7 +349,7 @@ public sealed class LiteWindow : Window
 </Style>";
 
     // Barra de progresso fina e sem animação (parada, quando o tamanho é desconhecido, fica cheia e translúcida).
-    private const string BarXaml = @"
+    internal const string BarXaml = @"
 <Style " + Ns + @" TargetType=""ProgressBar"">
   <Setter Property=""Template"">
     <Setter.Value>
@@ -408,7 +408,7 @@ public sealed class LiteWindow : Window
   </Setter>
 </Style>";
 
-    private static SolidColorBrush Rgb(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
+    internal static SolidColorBrush Rgb(string hex) => (SolidColorBrush)new BrushConverter().ConvertFromString(hex)!;
 
     // Linha fininha que some nas pontas (separa as partes do cartão).
     private static Border Rule(double top, double bottom) => new()
@@ -632,7 +632,7 @@ public sealed class LiteWindow : Window
 
     // ---------- Contas ----------
 
-    internal void OpenAccounts() => LiteDialogs.Accounts(this, _main);
+    internal void OpenAccounts() => LiteDialogs.Accounts(this, _main, RefreshAccounts);
 
     internal void RefreshAccounts()
     {

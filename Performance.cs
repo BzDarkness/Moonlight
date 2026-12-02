@@ -19,7 +19,7 @@ namespace MoonlightLauncher;
 /// </summary>
 public static class Perf
 {
-    /// <summary>"Auto", "Full" ou "Light" (o que o jogador escolheu).</summary>
+    /// <summary>"Auto", "Full", "Light" ou "Beautiful" (o que o jogador escolheu).</summary>
     public static string Setting { get; private set; } = "Auto";
 
     /// <summary>Resultado final: true = usar o visual leve.</summary>
@@ -70,13 +70,14 @@ public static class Perf
 
     private static void Resolve(string? value)
     {
-        Setting = value is "Full" or "Light" ? value : "Auto";
+        Setting = value is "Full" or "Light" or "Beautiful" ? value : "Auto";
         Light = Setting == "Light" || (Setting == "Auto" && LooksWeak());
     }
 
     /// <summary>Texto curto para mostrar na aba Ajustes.</summary>
     public static string EffectiveText =>
-        Light ? "Visual leve ativo (poucas animações, 3D econômico)." : "Visual completo ativo (todas as animações).";
+        Setting == "Beautiful" ? "Modo Beautiful ativo (interface nova, animada e cheia de detalhes)."
+        : Light ? "Visual leve ativo (poucas animações, 3D econômico)." : "Visual completo ativo (todas as animações).";
 
     private static bool LooksWeak()
     {
@@ -168,8 +169,13 @@ public static class Perf
     /// </summary>
     public static readonly string[] LightJvmFlags =
     {
-        "-XX:+UseG1GC",
-        "-XX:MaxGCPauseMillis=100",
+        "-XX:+UseG1GC",                       // coletor de lixo que quase não causa travadinhas
+        "-XX:+ParallelRefProcEnabled",        // limpa referências em paralelo (pausas menores)
+        "-XX:MaxGCPauseMillis=60",            // pausas curtas = menos "engasgos" no jogo
+        "-XX:+UnlockExperimentalVMOptions",   // precisa vir antes das duas opções G1 abaixo
+        "-XX:G1NewSizePercent=25",            // mais espaço para objetos novos (o Minecraft cria muitos)
+        "-XX:G1ReservePercent=15",
+        "-XX:+UseStringDeduplication",        // textos repetidos dos mods ocupam menos RAM
     };
 
     /// <summary>Faz uma limpeza e devolve a memória que o launcher não está usando para o Windows.</summary>
