@@ -876,78 +876,31 @@
             </Setter>
         </Style>
 
-        <!-- Barra lateral de navegação -->
+        <!-- Barra lateral de navegação (limpa: sem brilhos nem animações, só um destaque suave no item ativo) -->
         <Style x:Key="SideNav" TargetType="RadioButton">
             <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="Margin" Value="0,0,0,6"/>
+            <Setter Property="Margin" Value="0,0,0,4"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="RadioButton">
-                        <Grid x:Name="Root" Width="72" Height="64" Background="Transparent" RenderTransformOrigin="0.5,0.5">
-                            <Grid.RenderTransform>
-                                <ScaleTransform ScaleX="1" ScaleY="1"/>
-                            </Grid.RenderTransform>
-                            <Border x:Name="Bd" CornerRadius="16" Background="Transparent"/>
-                            <Border x:Name="Glow" CornerRadius="16" Opacity="0" IsHitTestVisible="False"
-                                    BorderBrush="{DynamicResource AccB1_55}" BorderThickness="1">
-                                <Border.Background>
-                                    <RadialGradientBrush Center="0.5,0.25" RadiusX="0.9" RadiusY="0.9">
-                                        <GradientStop Color="{DynamicResource Acc1_44}" Offset="0"/>
-                                        <GradientStop Color="{DynamicResource Acc1_00}" Offset="1"/>
-                                    </RadialGradientBrush>
-                                </Border.Background>
-                            </Border>
-                            <Border x:Name="Bar" Width="4" Height="30" CornerRadius="2" HorizontalAlignment="Left"
-                                    VerticalAlignment="Center" Margin="-9,0,0,0" IsHitTestVisible="False"
-                                    Background="{DynamicResource AccentGradient}" RenderTransformOrigin="0.5,0.5">
-                                <Border.RenderTransform>
-                                    <ScaleTransform ScaleX="1" ScaleY="0"/>
-                                </Border.RenderTransform>
-                            </Border>
-                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        <Grid x:Name="Root" MinHeight="58" Background="Transparent">
+                            <Border x:Name="Bd" CornerRadius="14" Background="Transparent" BorderBrush="Transparent" BorderThickness="1"/>
+                            <Border x:Name="Bar" Width="3" Height="24" CornerRadius="2" HorizontalAlignment="Left"
+                                    VerticalAlignment="Center" Margin="-1,0,0,0" IsHitTestVisible="False" Opacity="0"
+                                    Background="{DynamicResource AccentGradient}"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,6"/>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource SurfaceBrush}"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1.06" Duration="0:0:0.14"/>
-                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1.06" Duration="0:0:0.14"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleX)" To="1" Duration="0:0:0.18"/>
-                                            <DoubleAnimation Storyboard.TargetName="Root" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.18"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
                             </Trigger>
                             <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccB1_33}"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccB1_55}"/>
+                                <Setter TargetName="Bar" Property="Opacity" Value="1"/>
                                 <Setter Property="Foreground" Value="{DynamicResource TextStrongBrush}"/>
-                                <Trigger.EnterActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.25"/>
-                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="1" Duration="0:0:0.35">
-                                                <DoubleAnimation.EasingFunction><BackEase EasingMode="EaseOut" Amplitude="0.5"/></DoubleAnimation.EasingFunction>
-                                            </DoubleAnimation>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.EnterActions>
-                                <Trigger.ExitActions>
-                                    <BeginStoryboard>
-                                        <Storyboard>
-                                            <DoubleAnimation Storyboard.TargetName="Glow" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.2"/>
-                                            <DoubleAnimation Storyboard.TargetName="Bar" Storyboard.TargetProperty="(UIElement.RenderTransform).(ScaleTransform.ScaleY)" To="0" Duration="0:0:0.18"/>
-                                        </Storyboard>
-                                    </BeginStoryboard>
-                                </Trigger.ExitActions>
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -1191,7 +1144,7 @@
                 <Border x:Name="SideBar" Grid.Column="0" Background="{DynamicResource SidebarBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
                     <Grid>
                         <Grid.RowDefinitions>
-                            <RowDefinition Height="96"/>
+                            <RowDefinition Height="84"/>
                             <RowDefinition Height="*"/>
                             <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
@@ -1212,58 +1165,52 @@
                             </Image>
                         </Grid>
 
-                        <StackPanel x:Name="NavPanel" Grid.Row="1" HorizontalAlignment="Center" Margin="0,6,0,0">
-                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Play" IsChecked="True" Checked="Nav_Checked" Click="NavPlay_Click">
+                        <StackPanel x:Name="NavPanel" Grid.Row="1" HorizontalAlignment="Stretch" Margin="10,4,10,0">
+                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Play" IsChecked="True" Checked="Nav_Checked" Click="NavPlay_Click" ToolTip="Jogar">
                                 <StackPanel>
-                                    <TextBlock Text="🎮" FontSize="21" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Jogar" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
+                                    <TextBlock Tag="lbl" Text="Jogar" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Mods" Checked="Nav_Checked">
+                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Mods" Checked="Nav_Checked" ToolTip="Mods">
                                 <StackPanel>
-                                    <TextBlock Text="🧩" FontSize="21" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Mods" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
+                                    <TextBlock Tag="lbl" Text="Mods" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Accounts" Checked="Nav_Checked">
+                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Accounts" Checked="Nav_Checked" ToolTip="Contas">
                                 <StackPanel>
-                                    <TextBlock Text="👤" FontSize="21" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Contas" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
+                                    <TextBlock Tag="lbl" Text="Contas" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Skins" Checked="Nav_Checked">
+                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Skins" Checked="Nav_Checked" ToolTip="Skins">
                                 <StackPanel>
-                                    <TextBlock Text="🎨" FontSize="21" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Skins" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
+                                    <TextBlock Tag="lbl" Text="Skins" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Folders" Checked="Nav_Checked">
+                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Folders" Checked="Nav_Checked" ToolTip="Pastas">
                                 <StackPanel>
-                                    <TextBlock Text="📁" FontSize="21" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Pastas" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
+                                    <TextBlock Tag="lbl" Text="Pastas" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </RadioButton>
-                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Vpn" Checked="Nav_Checked">
+                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Settings" Checked="Nav_Checked" ToolTip="Ajustes">
                                 <StackPanel>
-                                    <TextBlock Text="🛡" FontSize="21" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="VPN" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
-                                </StackPanel>
-                            </RadioButton>
-                            <RadioButton Style="{StaticResource SideNav}" GroupName="nav" Tag="Settings" Checked="Nav_Checked">
-                                <StackPanel>
-                                    <TextBlock Text="⚙" FontSize="21" HorizontalAlignment="Center"/>
-                                    <TextBlock Text="Ajustes" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                                    <TextBlock Text="" FontFamily="Segoe MDL2 Assets" FontSize="20" HorizontalAlignment="Center"/>
+                                    <TextBlock Tag="lbl" Text="Ajustes" FontSize="10.5" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                                 </StackPanel>
                             </RadioButton>
                         </StackPanel>
 
-                        <StackPanel Grid.Row="2" HorizontalAlignment="Center" Margin="0,0,0,10">
+                        <StackPanel Grid.Row="2" HorizontalAlignment="Stretch" Margin="10,0,10,10">
                             <RadioButton x:Name="GoldenNav" Style="{StaticResource SideNav}" GroupName="nav" Tag="Golden"
                                          Checked="Nav_Checked" ToolTip="Golden Moon">
                                 <StackPanel>
                                     <Image Source="Assets/golden_moon.png" Width="30" Height="30" HorizontalAlignment="Center"
                                            RenderOptions.BitmapScalingMode="HighQuality"/>
-                                    <TextBlock Text="Golden Moon" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center"
+                                    <TextBlock Tag="lbl" Text="Golden Moon" FontSize="9" FontWeight="SemiBold" HorizontalAlignment="Center"
                                                Margin="0,2,0,0" Foreground="#FFC94A"/>
                                 </StackPanel>
                             </RadioButton>
@@ -1285,8 +1232,8 @@
                             <StackPanel.RenderTransform>
                                 <TranslateTransform x:Name="TitleTextT"/>
                             </StackPanel.RenderTransform>
-                            <TextBlock Text="MOONLIGHT" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
-                            <TextBlock Text="LAUNCHER" FontSize="17" FontWeight="Light" Margin="7,0,0,0"
+                            <TextBlock Text="MOONLIGHT" FontSize="15" FontWeight="Bold" VerticalAlignment="Center"/>
+                            <TextBlock Text="LAUNCHER" FontSize="15" FontWeight="Light" Margin="7,0,0,0"
                                        VerticalAlignment="Center" Foreground="{DynamicResource AccentGradient}"/>
                         </StackPanel>
                         <!-- Mini barra: aparece no lugar do título quando as barras da aba Mods somem ao rolar -->
@@ -1332,10 +1279,10 @@
                             <Grid Margin="0,0,0,14">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*"/>
-                                    <ColumnDefinition Width="236"/>
+                                    <ColumnDefinition Width="Auto"/>
                                 </Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock x:Name="LoaderTitle" FontSize="28" FontWeight="Bold"/>
+                                    <TextBlock x:Name="LoaderTitle" FontSize="26" FontWeight="Bold"/>
                                     <TextBlock x:Name="LoaderDesc" FontSize="12.5" Foreground="{DynamicResource Muted}"
                                                Margin="0,4,0,0" TextWrapping="Wrap"/>
                                     <StackPanel Orientation="Horizontal" Margin="0,8,0,0">
@@ -1344,8 +1291,8 @@
                                                    Foreground="{DynamicResource GreenTextBrush}" Margin="7,0,0,0" VerticalAlignment="Center"/>
                                     </StackPanel>
                                 </StackPanel>
-                                <StackPanel Grid.Column="1" VerticalAlignment="Top">
-                                    <Grid>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top" HorizontalAlignment="Right">
+                                    <Grid Width="176" Margin="0,0,10,0">
                                         <TextBox x:Name="SearchBox" Style="{StaticResource MoonTextBox}"
                                                  TextChanged="SearchBox_TextChanged" ToolTip="Buscar versão (ex: 1.21)"/>
                                         <TextBlock Text="🔍  Buscar versão…" IsHitTestVisible="False" Foreground="{DynamicResource Muted}"
@@ -1362,7 +1309,7 @@
                                             </TextBlock.Style>
                                         </TextBlock>
                                     </Grid>
-                                    <Border Style="{StaticResource SegHost}" Margin="0,8,0,0">
+                                    <Border Style="{StaticResource SegHost}">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
                                                 <ColumnDefinition Width="*"/>
@@ -3044,68 +2991,6 @@
                     </WrapPanel>
                 </StackPanel>
 
-                    <!-- ================= PÁGINA: VPN ================= -->
-                    <ScrollViewer x:Name="PageVpn" Grid.Row="1" Margin="26,0,12,22" Visibility="Collapsed"
-                                  VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="0,0,14,0">
-                            <TextBlock Text="VPN" FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource Muted}" Margin="4,0,0,12"/>
-
-                            <Border Style="{StaticResource Card}">
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="Auto"/>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="Auto"/>
-                                    </Grid.ColumnDefinitions>
-                                    <Ellipse x:Name="VpnStatusDot" Width="14" Height="14" Margin="0,0,14,0"
-                                             VerticalAlignment="Center" Fill="{DynamicResource Muted}"/>
-                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                        <TextBlock x:Name="VpnStatusTitle" Text="VPN desligada" FontSize="18" FontWeight="Bold"/>
-                                        <TextBlock x:Name="VpnStatusSub" Text="Você está usando a sua internet normal."
-                                                   FontSize="12.5" Margin="0,4,0,0" TextWrapping="Wrap"
-                                                   Foreground="{DynamicResource Muted}"/>
-                                    </StackPanel>
-                                    <Button x:Name="VpnDisconnectBtn" Grid.Column="2" Style="{StaticResource GhostButton}"
-                                            Content="⏻  Desligar" Padding="18,9" FontSize="13.5" Visibility="Collapsed"
-                                            VerticalAlignment="Center" Margin="12,0,0,0" Click="VpnDisconnect_Click"/>
-                                </Grid>
-                            </Border>
-
-                            <WrapPanel Margin="0,0,0,10">
-                                <RadioButton Style="{StaticResource PillButton}" GroupName="vpnreg" Tag="best" IsChecked="True"
-                                             Content="⭐  Melhores" FontSize="13.5" Padding="16,8" Checked="VpnRegion_Checked"/>
-                                <RadioButton Style="{StaticResource PillButton}" GroupName="vpnreg" Tag="sp"
-                                             Content="🏙  São Paulo" FontSize="13.5" Padding="16,8" Checked="VpnRegion_Checked"/>
-                                <RadioButton Style="{StaticResource PillButton}" GroupName="vpnreg" Tag="us"
-                                             Content="🗽  Estados Unidos" FontSize="13.5" Padding="16,8" Checked="VpnRegion_Checked"/>
-                            </WrapPanel>
-
-                            <WrapPanel Margin="0,0,0,12">
-                                <Button x:Name="VpnRefreshBtn" Style="{StaticResource GhostButton}" Content="🔄  Atualizar lista"
-                                        Click="VpnRefresh_Click"/>
-                                <Button Style="{StaticResource GhostButton}" Content="📂  Usar meu perfil .ovpn"
-                                        Click="VpnImport_Click"/>
-                                <Button x:Name="VpnUninstallBtn" Style="{StaticResource GhostButton}" Content="🗑  Desinstalar VPN"
-                                        Visibility="Collapsed" Click="VpnUninstall_Click"/>
-                            </WrapPanel>
-
-                            <TextBlock x:Name="VpnHint" Text="" FontSize="12.5" Margin="4,0,0,12" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource Muted}"/>
-
-                            <StackPanel x:Name="VpnList"/>
-
-                            <Border Style="{StaticResource Card}" Margin="0,6,0,0">
-                                <StackPanel>
-                                    <TextBlock Text="ℹ  Como funciona" FontSize="14" FontWeight="Bold"/>
-                                    <TextBlock TextWrapping="Wrap" FontSize="12.5" Margin="0,6,0,0"
-                                               Foreground="{DynamicResource Muted}"
-                                               Text="O launcher procura servidores públicos (VPN Gate), mede o ping de cada um daqui do seu PC e mostra só os melhores. Na primeira vez o launcher instala o OpenVPN sozinho; o Windows pede permissão de administrador para instalar e para conectar. Se não quiser mais a VPN, o botão &quot;Desinstalar VPN&quot; remove tudo do PC. Os servidores são de voluntários: não digite senhas importantes (banco, e-mail) com a VPN ligada."/>
-                                </StackPanel>
-                            </Border>
-                        </StackPanel>
-                    </ScrollViewer>
-
                     <!-- ================= PÁGINA: AJUSTES ================= -->
                     <ScrollViewer x:Name="PageSettings" Grid.Row="1" Margin="26,0,12,22" Visibility="Collapsed"
                                   VerticalScrollBarVisibility="Auto">
@@ -3200,6 +3085,26 @@
                             <StackPanel x:Name="SettingsCustomize" Visibility="Collapsed">
                             <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="2,0,0,12"
                                        Text="Deixe o launcher com a sua cara: temas, paletas de cores e ícones."/>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="✨  Aparência" FontSize="17" FontWeight="Bold"/>
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,6,0,14"
+                                               Text="Deixe o launcher mais limpo ou mais cheio de detalhes. Vale na hora e fica salvo."/>
+                                    <TextBlock Text="FUNDO" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="2,0,0,8"/>
+                                    <WrapPanel x:Name="SkyStylePanel">
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="Stars" GroupName="skystyle" Content="🌌  Estrelado" Checked="SkyStyle_Checked"/>
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="Soft" GroupName="skystyle" Content="🌫  Suave" Checked="SkyStyle_Checked"/>
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="Clean" GroupName="skystyle" Content="⬛  Limpo" Checked="SkyStyle_Checked"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="SkyStyleInfo" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" Margin="2,0,0,12" TextWrapping="Wrap"/>
+                                    <TextBlock Text="BARRA LATERAL" FontSize="11" FontWeight="SemiBold" Foreground="{DynamicResource Muted}" Margin="2,0,0,8"/>
+                                    <WrapPanel x:Name="SideStylePanel">
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="Labels" GroupName="sidestyle" Content="☰  Ícones e nomes" Checked="SideStyle_Checked"/>
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="Icons" GroupName="sidestyle" Content="▫  Só ícones" Checked="SideStyle_Checked"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <TextBlock Text="🎨  Temas" FontSize="17" FontWeight="Bold"/>

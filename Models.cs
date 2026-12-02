@@ -39,6 +39,8 @@ public class AppState
     public string GoldColor2 { get; set; } = "#FF8F00";
     public string AppIcon { get; set; } = "";      // ícone do aplicativo (só com o Golden Moon). Vazio = o original
     public string MoonIcon { get; set; } = "";     // "mini lua" da barra lateral e da abertura (só com o Golden Moon)
+    public string SkyStyle { get; set; } = "Stars"; // fundo: Stars (estrelado) | Soft (suave, parado) | Clean (limpo)
+    public bool SideIconsOnly { get; set; }        // barra lateral só com ícones
     public bool ModsDetailed { get; set; }         // aba Mods no modo detalhado (cartões com banner)
     public bool AutoUpdate { get; set; } = true;   // baixar e instalar novas versões do launcher sozinho
     public string AppliedUpdate { get; set; } = "";    // última versão que o launcher já baixou/aplicou (evita atualizar em loop se o .exe da Release tiver versão menor que a tag)

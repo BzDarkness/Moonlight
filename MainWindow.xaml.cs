@@ -312,14 +312,14 @@ public partial class MainWindow : Window
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (PagePlay == null || PageAccounts == null || PageSkins == null || PageFolders == null ||
-            PageMods == null || PageSettings == null || PageGolden == null || PageFriends == null || PageVpn == null) return;
+            PageMods == null || PageSettings == null || PageGolden == null || PageFriends == null) return;
         var tag = (sender as RadioButton)?.Tag?.ToString();
 
         var pages = new (FrameworkElement Page, string Tag)[]
         {
             (PagePlay, "Play"), (PageMods, "Mods"), (PageAccounts, "Accounts"),
             (PageSkins, "Skins"), (PageFolders, "Folders"), (PageSettings, "Settings"),
-            (PageGolden, "Golden"), (PageFriends, "Friends"), (PageVpn, "Vpn")
+            (PageGolden, "Golden"), (PageFriends, "Friends")
         };
 
         foreach (var (page, t) in pages)
@@ -337,7 +337,6 @@ public partial class MainWindow : Window
         if (tag != "Mods") SetModsBars(true, instant: true); // título volta ao normal nas outras abas
         SetSettingsTimer(tag == "Settings");
         if (tag == "Mods") EnterModsPage();
-        if (tag == "Vpn") VpnOnEnter();
         if (tag == "Golden" && _splashDone) ShowGoldenFx(false); // animação com todos os benefícios
         if (Ps1.On && tag != null) Ps1SetHeaderFor(tag);
     }

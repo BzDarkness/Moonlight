@@ -24,7 +24,7 @@ public partial class MainWindow
     /// <summary>Para ou volta com o céu conforme a janela, o tema e a aba aberta.</summary>
     private void SyncSky()
     {
-        if (_renderPaused || _onModsTab || ThemeManager.SkyOpacity < 0.01) _bg?.Pause(); else _bg?.Resume();
+        if (_renderPaused || _onModsTab || SkyClean || SkySoft || ThemeManager.SkyOpacity < 0.01) _bg?.Pause(); else _bg?.Resume();
     }
     private bool _splashStarted;
     private bool _settingsReady;
@@ -42,11 +42,11 @@ public partial class MainWindow
         _bg = new SpaceBackground(StarCanvas, StarCanvasNear, SparkleCanvas,
             new[] { Blob1T, Blob2T, Blob3T }, MoonT, LogoT,
             new (Border, TranslateTransform)[] { (Shoot1, Shoot1T), (Shoot2, Shoot2T) });
-        _bg.Build(Perf.Light);
+        _bg.Build(Perf.Light || SkySoft);
 
         Perf.Changed += () => Dispatcher.Invoke(() =>
         {
-            _bg?.Build(Perf.Light);
+            _bg?.Build(Perf.Light || SkySoft);
             SyncSky();
             ApplyLightRendering();
             UpdatePerfTexts();
@@ -90,7 +90,7 @@ public partial class MainWindow
 
     private void ParallaxStep()
     {
-        if (_renderPaused || _onModsTab || Perf.Light || _bg == null || ThemeManager.SkyOpacity < 0.01 || WindowRoot.ActualWidth < 10) return;
+        if (_renderPaused || _onModsTab || Perf.Light || SkyClean || SkySoft || _bg == null || ThemeManager.SkyOpacity < 0.01 || WindowRoot.ActualWidth < 10) return;
         if (!CursorUtil.TryGetPosition(WindowRoot, out var p)) return;
 
         var nx = Math.Clamp(p.X / WindowRoot.ActualWidth * 2 - 1, -1.2, 1.2);
