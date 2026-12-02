@@ -256,7 +256,7 @@ public partial class MainWindow
     private static readonly (string Label, string Tag)[] Ps1Items =
     {
         ("JOGAR", "Play"), ("MODS", "Mods"), ("CONTAS", "Accounts"), ("SKINS", "Skins"), ("PASTAS", "Folders"),
-        ("AMIGOS", "Friends"), ("VPN", "Vpn"), ("AJUSTES", "Settings"), ("GOLDEN MOON", "Golden"), ("SAIR", "Exit")
+        ("AMIGOS", "Friends"), ("AJUSTES", "Settings"), ("GOLDEN MOON", "Golden"), ("SAIR", "Exit")
     };
 
     // ---------- Montagem das telas (feita uma vez só) ----------
@@ -700,7 +700,6 @@ public partial class MainWindow
         "Skins" => "SKINS",
         "Folders" => "PASTAS",
         "Friends" => "AMIGOS",
-        "Vpn" => "VPN",
         "Settings" => "AJUSTES",
         "Golden" => "GOLDEN MOON",
         _ => ""

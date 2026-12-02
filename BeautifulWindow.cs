@@ -1753,6 +1753,21 @@ public sealed class BeautifulWindow : Window
         var card = Card(grid, 16, 18);
         card.Width = 372;
         HoverLift(card, 1.025);
+
+        // Clicar no cartão (fora do botão Instalar) abre a janela com mais informações do mod.
+        card.Cursor = Cursors.Hand;
+        card.MouseLeftButtonUp += (_, e) =>
+        {
+            if (e.OriginalSource is DependencyObject src && ModDetailsWindow.InsideButton(src)) return;
+            e.Handled = true;
+            var win = new ModDetailsWindow(item, _main.BeautyCfKey(), _main.BeautyOpenUrl, async i =>
+            {
+                var msg = await _main.BeautyInstallAsync(i, _modsMc?.Text.Trim() ?? "", _modsLoader);
+                if (_modsStatus != null) _modsStatus.Text = msg;
+            });
+            win.Owner = this;
+            win.ShowDialog();
+        };
         return card;
     }
 

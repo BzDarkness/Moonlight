@@ -265,6 +265,142 @@ public static class ContentApi
         return new RemoteFile(Str(best, "downloadUrl"), Str(best, "fileName"), deps);
     }
 
+    // ---------------- Detalhes de um mod (janela que abre ao clicar no cartão) ----------------
+
+    public sealed record ModDetails(string Body, string Loaders, string Versions, string Env, string License,
+        string Created, string Updated, List<string> Gallery, List<(string Label, string Url)> Links);
+
+    private static List<string> StrList(JsonElement e, string name)
+    {
+        var l = new List<string>();
+        if (e.ValueKind == JsonValueKind.Object && e.TryGetProperty(name, out var a) && a.ValueKind == JsonValueKind.Array)
+            foreach (var x in a.EnumerateArray())
+                if (x.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(x.GetString())) l.Add(x.GetString()!);
+        return l;
+    }
+
+    private static string Day(string iso) =>
+        DateTimeOffset.TryParse(iso, System.Globalization.CultureInfo.InvariantCulture,
+            System.Globalization.DateTimeStyles.None, out var d) ? d.ToString("dd/MM/yyyy") : "";
+
+    private static string Side(string v) => v switch
+    {
+        "required" => "obrigatório",
+        "optional" => "opcional",
+        "unsupported" => "não usa",
+        _ => ""
+    };
+
+    private static string Cap(string s) => s.Length == 0 ? s : char.ToUpperInvariant(s[0]) + s[1..];
+
+    // Só as versões "normais" (1.20.1), as mais novas primeiro.
+    private static string VersionsText(IEnumerable<string> all)
+    {
+        var rel = all.Where(v => Regex.IsMatch(v, @"^\d+\.\d+(\.\d+)?$")).Distinct()
+            .OrderByDescending(v => { Version.TryParse(v, out var ver); return ver ?? new Version(0, 0); }).ToList();
+        if (rel.Count == 0) return "";
+        return rel.Count <= 12
+            ? string.Join(", ", rel)
+            : string.Join(", ", rel.Take(12)) + $"  … e mais {rel.Count - 12}";
+    }
+
+    /// <summary>Deixa o texto do site (Markdown ou HTML) em texto simples, bom de ler na janela.</summary>
+    public static string CleanText(string s)
+    {
+        if (string.IsNullOrWhiteSpace(s)) return "";
+        s = Regex.Replace(s, @"<(script|style)[\s\S]*?</\1>", "", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"<br\s*/?>|</p>|</div>|</li>|</h\d>|</tr>", "\n", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"<li[^>]*>", "• ", RegexOptions.IgnoreCase);
+        s = Regex.Replace(s, @"<[^>]+>", "");
+        s = WebUtility.HtmlDecode(s);
+        s = Regex.Replace(s, @"!\[[^\]]*\]\([^)]*\)", "");
+        s = Regex.Replace(s, @"\[([^\]]*)\]\([^)]*\)", "$1");
+        s = Regex.Replace(s, @"^\s{0,3}#{1,6}\s*", "", RegexOptions.Multiline);
+        s = s.Replace("**", "").Replace("__", "").Replace("`", "");
+        s = Regex.Replace(s, @"https?://\S+", "");
+        s = Regex.Replace(s, @"[ \t]+\n", "\n");
+        s = Regex.Replace(s, @"\n{3,}", "\n\n").Trim();
+        if (s.Length > 3000) s = s[..3000].TrimEnd() + "…";
+        return s;
+    }
+
+    public static async Task<ModDetails> GetDetailsAsync(ContentItem item, string cfKey)
+    {
+        var gallery = new List<string>();
+        var links = new List<(string Label, string Url)>();
+
+        if (item.Source == "Modrinth")
+        {
+            using var doc = JsonDocument.Parse(await Client.GetStringAsync($"https://api.modrinth.com/v2/project/{item.Id}"));
+            var p = doc.RootElement;
+
+            if (p.TryGetProperty("gallery", out var gal) && gal.ValueKind == JsonValueKind.Array)
+                foreach (var g in gal.EnumerateArray())
+                    if (Str(g, "url") is { Length: > 0 } u) gallery.Add(u);
+
+            void Link(string label, string key)
+            {
+                var u = Str(p, key);
+                if (u.StartsWith("http")) links.Add((label, u));
+            }
+            Link("💻  Código-fonte", "source_url");
+            Link("🐞  Problemas", "issues_url");
+            Link("📖  Wiki", "wiki_url");
+            Link("💬  Discord", "discord_url");
+
+            var lic = p.TryGetProperty("license", out var l) ? Str(l, "name") : "";
+            var env = new List<string>();
+            if (Side(Str(p, "client_side")) is { Length: > 0 } cs) env.Add("Cliente: " + cs);
+            if (Side(Str(p, "server_side")) is { Length: > 0 } ss) env.Add("Servidor: " + ss);
+
+            var loaders = string.Join(", ", StrList(p, "loaders").Select(Cap));
+            return new ModDetails(CleanText(Str(p, "body")), loaders, VersionsText(StrList(p, "game_versions")),
+                string.Join("  ·  ", env), lic, Day(Str(p, "published")), Day(Str(p, "updated")), gallery, links);
+        }
+
+        // CurseForge
+        using var mdoc = JsonDocument.Parse(await CfGetAsync($"https://api.curseforge.com/v1/mods/{item.Id}", cfKey));
+        var m = mdoc.RootElement.GetProperty("data");
+
+        if (m.TryGetProperty("screenshots", out var shots) && shots.ValueKind == JsonValueKind.Array)
+            foreach (var sh in shots.EnumerateArray())
+                if (Str(sh, "url") is { Length: > 0 } u) gallery.Add(u);
+
+        if (m.TryGetProperty("links", out var lk))
+        {
+            void Link(string label, string key)
+            {
+                var u = Str(lk, key);
+                if (u.StartsWith("http")) links.Add((label, u));
+            }
+            Link("💻  Código-fonte", "sourceUrl");
+            Link("🐞  Problemas", "issuesUrl");
+            Link("📖  Wiki", "wikiUrl");
+        }
+
+        var vers = new List<string>();
+        var loadSet = new List<string>();
+        if (m.TryGetProperty("latestFilesIndexes", out var idx) && idx.ValueKind == JsonValueKind.Array)
+            foreach (var f in idx.EnumerateArray())
+            {
+                vers.Add(Str(f, "gameVersion"));
+                var name = Num(f, "modLoader") switch { 1 => "Forge", 4 => "Fabric", 5 => "Quilt", 6 => "NeoForge", _ => "" };
+                if (name.Length > 0 && !loadSet.Contains(name)) loadSet.Add(name);
+            }
+
+        var body = "";
+        try
+        {
+            using var ddoc = JsonDocument.Parse(await CfGetAsync($"https://api.curseforge.com/v1/mods/{item.Id}/description", cfKey));
+            body = CleanText(Str(ddoc.RootElement, "data"));
+        }
+        catch (CurseForgeKeyException) { throw; }
+        catch { /* sem a descrição longa: mostra só o resumo */ }
+
+        return new ModDetails(body, string.Join(", ", loadSet), VersionsText(vers), "", "",
+            Day(Str(m, "dateCreated")), Day(Str(m, "dateModified")), gallery, links);
+    }
+
     // ---------------- Download ----------------
 
     public static async Task DownloadFileAsync(string url, string dest)
@@ -431,6 +567,38 @@ public partial class MainWindow
     }
 
     private void CfGetKey_Click(object sender, RoutedEventArgs e) => OpenUrl("https://console.curseforge.com/");
+
+    // Clicar no cartão (fora dos botões) abre a janela com mais informações do mod.
+    private void ModsResults_CardClick(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || e.OriginalSource is not DependencyObject src) return;
+        if (ModDetailsWindow.InsideButton(src)) return;
+
+        var d = (DependencyObject?)src;
+        while (d != null && d is not ListBoxItem)
+            d = d is System.Windows.Media.Visual or System.Windows.Media.Media3D.Visual3D
+                ? System.Windows.Media.VisualTreeHelper.GetParent(d)
+                : LogicalTreeHelper.GetParent(d);
+
+        if (d is ListBoxItem { DataContext: ContentItem item })
+        {
+            e.Handled = true;
+            ShowModDetails(item);
+        }
+    }
+
+    private void ShowModDetails(ContentItem item)
+    {
+        var win = new ModDetailsWindow(item, CfKey, OpenUrl, i =>
+        {
+            var b = new Button { Tag = i };
+            ModsInstall_Click(b, new RoutedEventArgs());
+        });
+        if (IsVisible && WindowState != WindowState.Minimized) win.Owner = this;
+        win.ShowDialog();
+    }
+
+    internal string BeautyCfKey() => CfKey;
 
     private void ModsOpenPage_Click(object sender, RoutedEventArgs e)
     {

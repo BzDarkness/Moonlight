@@ -19,7 +19,7 @@ namespace MoonlightLauncher;
 public partial class MainWindow
 {
     private static readonly string[] AllTabs =
-        { "Play", "Mods", "Accounts", "Skins", "Folders", "Settings", "Golden", "Friends", "Vpn" };
+        { "Play", "Mods", "Accounts", "Skins", "Folders", "Settings", "Golden", "Friends" };
 
     private readonly HashSet<string> _sleepingTabs = new();
     private readonly Dictionary<ItemsControl, (IEnumerable Source, object? Selected)> _sleepStash = new();
@@ -71,9 +71,6 @@ public partial class MainWindow
                 StashItems(ChatItems, SearchList);
                 break;
 
-            case "Vpn":
-                VpnList.Children.Clear();             // os cartões saem da memória; a lista de servidores fica guardada
-                break;
         }
     }
 
@@ -100,9 +97,6 @@ public partial class MainWindow
                 Dispatcher.BeginInvoke(() => ChatScroll.ScrollToEnd(), DispatcherPriority.Loaded);
                 break;
 
-            case "Vpn":
-                VpnRender();
-                break;
         }
     }
 

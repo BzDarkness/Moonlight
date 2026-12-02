@@ -2,6 +2,12 @@
 
 Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
+## Novidades da versão 1.9.7 — Detalhes dos mods, sem VPN e build corrigido 🧩🔧
+
+- **Clique no mod para ver mais:** na aba Mods (interface completa e modo Beautiful), clicar no cartão de um mod, modpack, textura ou shader abre uma janela com a **descrição completa**, categorias, **loaders**, **versões do Minecraft**, ambiente (cliente/servidor), licença, datas, **galeria de fotos** e links (código-fonte, problemas, wiki, Discord). Dá para **instalar** ou **abrir no site** direto dali. Os botões 🌐 e Instalar do cartão continuam funcionando como antes. Os dados vêm do Modrinth/CurseForge na hora; sem internet, a janela mostra o que já veio na lista.
+- **VPN removida:** a aba VPN, o OpenVPN embutido e todo o código relacionado saíram do launcher (o `.exe` fica bem menor).
+- **Build do GitHub corrigido:** `Translator.cs` agora declara `using System.Net.Http;` e `using System.Threading;` (erro "The type or namespace name 'HttpClient' could not be found").
+
 ## Novidades da versão 1.9.6 — Abertura nova + versões na hora ⚡🌙
 
 - **Nova tela de abertura** (`StartupSplash.cs`): uma janelinha escura com o **logo do launcher** e uma **barra de carregamento de verdade**, em violeta → rosa. O título mostra a porcentagem e a etapa, como em `Moonlight Launcher :: 96% :: Carregando versões…`. Ela roda numa thread própria, então a barra anda suave mesmo com o launcher ocupado. Dá para arrastar, minimizar e fechar.
@@ -19,24 +25,6 @@ Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 - **Abas:** Início (saudação, lua flutuante, números e dica), Jogar (conta, modo, versão, RAM e progresso), Versões (cartões com busca e filtro "Baixadas ✔"), Mods e Ajustes.
 - **Mods com legendas em português:** na aba Mods, o seletor **🇧🇷 Português / 🇺🇸 English** troca só a **descrição** de cada mod. **O nome do mod nunca é traduzido** (nem quando aparece dentro da descrição). Passe o mouse na descrição para ver o original em inglês. As traduções ficam guardadas em `%AppData%\MoonlightLauncher\traducoes-pt.json`, então o que já foi traduzido abre na hora e sem internet. Mods, Modpacks, Texturas e Shaders; Modrinth e CurseForge; instalação com um clique (com dependências).
 - Funciona como o modo Leve: jogar, instalar, avisos e a volta do launcher quando o Minecraft fecha continuam iguais. O modo fica salvo e o launcher abre direto nele.
-
-## Novidades da versão 1.9.4 — VPN sem instalar nada 🛡✨
-
-- **O OpenVPN vem dentro do launcher** (instalador oficial 2.7.9, `Assets/openvpn`). Na primeira vez que você clica em **Conectar**, ele se instala sozinho: é só aceitar o pedido de administrador do Windows. Não precisa baixar nem instalar nada antes.
-- Se o OpenVPN já estiver instalado no PC, o launcher usa o que já existe.
-- **Botão "🗑 Desinstalar VPN"** na aba VPN: desliga a VPN, remove o OpenVPN do PC e apaga os arquivos da VPN do launcher (`%AppData%\\MoonlightLauncher\\vpn`). Ele só aparece se o OpenVPN estiver instalado. Se o OpenVPN já existia antes do launcher, o aviso da confirmação diz isso.
-- Aviso de licença: o OpenVPN é software livre (GPLv2) da OpenVPN Inc.; o instalador é distribuído sem alterações.
-
-## Novidades da versão 1.9.3 — Sessão VPN 🛡🌐
-
-- **Nova sessão "VPN"** no menu lateral (e no menu do tema PS1). Abas: **⭐ Melhores**, **🏙 São Paulo** e **🗽 Estados Unidos**.
-- O launcher baixa a lista pública do VPN Gate (só servidores do Brasil e dos EUA), **mede o ping de cada um daqui do seu PC** e mostra **só os 5 melhores** de cada região (menor ping + maior velocidade). O melhor ganha ⭐.
-- Em **São Paulo** só aparecem servidores que realmente estão em São Paulo naquela hora; se não houver nenhum rápido, o launcher avisa em vez de mostrar outro lugar.
-- **Conectar / Desligar** com um clique. Precisa do **OpenVPN Community** instalado (se faltar, o launcher oferece abrir a página de download). O Windows pede permissão de administrador ao conectar; para desligar não precisa de nada. Fechando o launcher a VPN é desligada.
-- **"Usar meu perfil .ovpn"**: conecta num servidor seu (ou de um provedor pago) importando o arquivo.
-- Mostra o estado ("Conectando…", "VPN conectada") e o seu IP novo depois de conectar.
-- Aviso: os servidores do VPN Gate são de voluntários. Não digite senhas importantes com a VPN ligada.
-- O modo **Leve** (janelinha simples) não tem a aba VPN.
 
 ## Novidades da versão 1.8.9 — Compartilhar tela de verdade 🖥️📞
 
