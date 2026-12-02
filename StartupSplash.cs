@@ -144,7 +144,7 @@ internal static class StartupSplash
 
         if (d != null && w != null)
         {
-            try { d.InvokeAsync(() => w.Finish()); }
+            try { _ = d.InvokeAsync(() => w.Finish()); }
             catch { done.TrySetResult(true); }
         }
 

@@ -6,7 +6,7 @@ Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
 - **Clique no mod para ver mais:** na aba Mods (interface completa e modo Beautiful), clicar no cartão de um mod, modpack, textura ou shader abre uma janela com a **descrição completa**, categorias, **loaders**, **versões do Minecraft**, ambiente (cliente/servidor), licença, datas, **galeria de fotos** e links (código-fonte, problemas, wiki, Discord). Dá para **instalar** ou **abrir no site** direto dali. Os botões 🌐 e Instalar do cartão continuam funcionando como antes. Os dados vêm do Modrinth/CurseForge na hora; sem internet, a janela mostra o que já veio na lista.
 - **VPN removida:** a aba VPN, o OpenVPN embutido e todo o código relacionado saíram do launcher (o `.exe` fica bem menor).
-- **Build do GitHub corrigido:** `Translator.cs` agora declara `using System.Net.Http;` e `using System.Threading;` (erro "The type or namespace name 'HttpClient' could not be found").
+- **Build do GitHub corrigido:** `Translator.cs` e `BeautifulWindow.cs` agora declaram `using System.Net.Http;` e foi criado o `GlobalUsings.cs`, que garante os usings básicos (HttpClient, HttpRequestException…) em qualquer build.
 
 ## Novidades da versão 1.9.6 — Abertura nova + versões na hora ⚡🌙
 
