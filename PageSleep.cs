@@ -80,6 +80,7 @@ public partial class MainWindow
         {
             case "Play":
                 RebuildVersionCards();                // refaz os cartões (e o destaque) da versão escolhida
+                Dispatcher.BeginInvoke(new Action(() => HomeSkinView.Wake()), DispatcherPriority.Loaded);  // o boneco volta a aparecer
                 break;
 
             case "Mods":
@@ -90,6 +91,7 @@ public partial class MainWindow
             case "Skins":
                 RestoreItems(SkinLibList);
                 SkinEditorView.Paused = _renderPaused;
+                Dispatcher.BeginInvoke(new Action(() => { SkinView.Wake(); HomeSkinView.Wake(); }), DispatcherPriority.Loaded);
                 break;
 
             case "Friends":

@@ -724,11 +724,19 @@ public partial class MainWindow : Window
         }
     }
 
+    private static readonly HttpClient FabricHttp = CreateFabricHttp();
+
+    private static HttpClient CreateFabricHttp()
+    {
+        var c = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
+        c.DefaultRequestHeaders.UserAgent.ParseAdd("MoonlightLauncher/1.0");
+        return c;
+    }
+
     // Fabric: baixa o perfil direto da API oficial (meta.fabricmc.net) e grava na pasta versions.
     private async Task<string> InstallFabricAsync(string mc)
     {
-        using var http = new HttpClient { Timeout = TimeSpan.FromMinutes(5) };
-        http.DefaultRequestHeaders.UserAgent.ParseAdd("MoonlightLauncher/1.0");
+        var http = FabricHttp;   // cliente único: reaproveita a conexão (sem refazer a conversa segura a cada pedido)
 
         var listJson = await http.GetStringAsync($"https://meta.fabricmc.net/v2/versions/loader/{mc}");
         using var doc = JsonDocument.Parse(listJson);

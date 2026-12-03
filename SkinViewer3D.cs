@@ -42,6 +42,7 @@ public sealed class SkinViewer3D : UserControl
     private bool _slim;
     private bool _dirty = true;
     private bool _failed;
+    private int _failCount;     // falhas seguidas ao desenhar (passou de 5, desiste; menos que isso, tenta de novo do zero)
     private byte[]? _png;
 
     private double _nx, _ny;                    // posição suavizada do mouse (-1..1)
@@ -70,9 +71,8 @@ public sealed class SkinViewer3D : UserControl
             try { Tick(); }
             catch (Exception ex)
             {
-                LauncherLog.Write("Boneco 3D falhou (movimento desligado)", ex);
-                _failed = true;
-                _timer.Stop();
+                LauncherLog.Write("Boneco 3D falhou (vou tentar refazer o desenho)", ex);
+                Recover();
             }
         };
 
@@ -87,7 +87,13 @@ public sealed class SkinViewer3D : UserControl
             Perf.Changed -= OnPerfChanged;
             _timer.Stop();
         };
-        IsVisibleChanged += (_, _) => UpdateTimer();
+        IsVisibleChanged += (_, _) =>
+        {
+            UpdateTimer();
+            // Voltou a aparecer (troca de aba): refaz o desenho assim que o layout assentar.
+            // Antes ele só voltava se o tamanho mudasse, e por isso o boneco ficava invisível.
+            if (IsVisible) Dispatcher.BeginInvoke(new Action(Wake), DispatcherPriority.Loaded);
+        };
         SizeChanged += (_, _) =>
         {
             EnsureBitmap();
@@ -127,6 +133,48 @@ public sealed class SkinViewer3D : UserControl
         _dirty = true;
     }
 
+    /// <summary>
+    /// Chame quando o boneco voltar a aparecer (aba que acordou): recria a imagem de desenho se ela foi solta
+    /// e desenha na hora. Pode ser chamado à vontade, não faz nada se estiver tudo certo.
+    /// </summary>
+    public void Wake()
+    {
+        if (!IsLoaded) return;
+        if (_failed && _failCount <= 5) _failed = false;
+        EnsureBitmap();
+        _dirty = true;
+        SafeRender();
+        UpdateTimer();
+    }
+
+    // Algo deu errado ao desenhar: joga fora os buffers e tenta de novo; só desiste depois de 5 falhas seguidas.
+    private void Recover()
+    {
+        _bmp = null;
+        _image.Source = null;
+        _bw = 0;
+        _bh = 0;
+        _pix = Array.Empty<int>();
+        _zbuf = Array.Empty<float>();
+        _dirty = true;
+
+        if (++_failCount > 5)
+        {
+            _failed = true;
+            _timer.Stop();
+            return;
+        }
+
+        // tenta de novo daqui a pouco, depois que a tela assentar
+        Dispatcher.BeginInvoke(new Action(() =>
+        {
+            if (!IsLoaded) return;
+            EnsureBitmap();
+            _dirty = true;
+            SafeRender();
+        }), DispatcherPriority.Background);
+    }
+
     // ---------- Skin ----------
 
     /// <summary>png = arquivo da skin (64×64 ou 64×32); null mostra o boneco padrão.</summary>
@@ -153,6 +201,7 @@ public sealed class SkinViewer3D : UserControl
         _slim = slim;
         _png = png;
         _failed = false;
+        _failCount = 0;
         _dirty = true;
 
         if (!Perf.Light && IsLoaded) _popStart = _clock.Elapsed.TotalSeconds; // pulinho ao trocar de skin
@@ -258,6 +307,11 @@ public sealed class SkinViewer3D : UserControl
     private void Tick()
     {
         if (ActualWidth < 4 || ActualHeight < 4) return;
+        if (_bmp == null)
+        {
+            EnsureBitmap();   // a aba acordou e a imagem tinha sido solta
+            _dirty = true;
+        }
         if (!CursorUtil.TryGetPosition(this, out var p)) return;
 
         // A cabeça do boneco fica mais ou menos a 1/4 da altura.
@@ -319,12 +373,15 @@ public sealed class SkinViewer3D : UserControl
 
     private void SafeRender()
     {
-        try { Render(); }
+        try
+        {
+            Render();
+            _failCount = 0;
+        }
         catch (Exception ex)
         {
             if (!_failed) LauncherLog.Write("Boneco 3D: falha ao desenhar", ex);
-            _failed = true;
-            _timer.Stop();
+            Recover();
         }
     }
 
@@ -350,6 +407,7 @@ public sealed class SkinViewer3D : UserControl
 
     private void Render()
     {
+        if (_bmp == null) EnsureBitmap();   // soltou a imagem ao dormir e o tamanho não mudou: recria aqui
         if (!_hasModel || _bmp == null || _bw < 16 || _bh < 16) return;
 
         Array.Clear(_pix, 0, _pix.Length);

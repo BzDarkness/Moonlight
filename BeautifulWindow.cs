@@ -110,6 +110,9 @@ public sealed class BeautifulWindow : Window
     private string _verSig = "";
     private readonly Dictionary<string, Border> _verCards = new();
     private TextBlock? _verCount;
+    private readonly Dictionary<Loader, Border> _loaderChips = new();
+    private TextBlock? _verBarText;
+    private static readonly Dictionary<string, ImageBrush> VerArt = new();
 
     // ---------- Mods ----------
     private string _modsType = "mod";
@@ -164,23 +167,45 @@ public sealed class BeautifulWindow : Window
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
 
-        try { Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/icon.ico")); }
+        try
+        {
+            if (string.IsNullOrEmpty(main.SplashIconChoice))
+                Icon = BitmapFrame.Create(new Uri("pack://application:,,,/Assets/icon.ico"));
+            else
+                Icon = LogoStore.Load(main.SplashIconChoice, 64);
+        }
         catch { /* sem ícone: não é crítico */ }
 
         var root = new Grid();
         root.Children.Add(BuildBackground());
 
         var layout = new Grid();
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BeautyTheme.Look.Sidebar == "compact" ? 96 : 250) });
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        if (IsTop)
+        {
+            // Abas em cima: uma cápsula de vidro com o logo, os ícones e a conta.
+            layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+            _sidebar = BuildTopBar();
+            _sidebar.RenderTransform = _sideT;
+            layout.Children.Add(_sidebar);
 
-        _sidebar = BuildSidebar();
-        _sidebar.RenderTransform = _sideT;
-        layout.Children.Add(_sidebar);
+            _host.Margin = new Thickness(26, 6, 26, 22);
+            Grid.SetRow(_host, 1);
+            layout.Children.Add(_host);
+        }
+        else
+        {
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BeautyTheme.Look.Sidebar == "compact" ? 96 : 250) });
+            layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
-        _host.Margin = new Thickness(8, 22, 26, 22);
-        Grid.SetColumn(_host, 1);
-        layout.Children.Add(_host);
+            _sidebar = BuildSidebar();
+            _sidebar.RenderTransform = _sideT;
+            layout.Children.Add(_sidebar);
+
+            _host.Margin = new Thickness(8, 22, 26, 22);
+            Grid.SetColumn(_host, 1);
+            layout.Children.Add(_host);
+        }
         var zoom = BeautyTheme.Look.Zoom / 100.0;
         if (Math.Abs(zoom - 1) > 0.001) layout.LayoutTransform = new ScaleTransform(zoom, zoom);
         root.Children.Add(layout);
@@ -705,12 +730,11 @@ public sealed class BeautifulWindow : Window
             Margin = compact ? new Thickness(0, 0, 0, 26) : new Thickness(6, 0, 0, 26),
             HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left
         };
-        var logo = LiteWindow.LoadImage("pack://application:,,,/Assets/logo.png", 96);
-        if (logo != null)
+        var logoImg = MakeLogoImage(44);
+        if (logoImg != null)
         {
-            var img = new Image { Source = logo, Width = 44, Height = 44, Margin = compact ? new Thickness(0) : new Thickness(0, 0, 12, 0) };
-            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
-            brand.Children.Add(img);
+            logoImg.Margin = compact ? new Thickness(0) : new Thickness(0, 0, 12, 0);
+            brand.Children.Add(logoImg);
         }
         var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
         names.Children.Add(Txt("MOONLIGHT", 20, "#FFFFFF", FontWeights.Bold));
@@ -726,12 +750,7 @@ public sealed class BeautifulWindow : Window
         stack.Children.Add(brand);
 
         // Abas
-        _nav.Add(new NavItem { Title = "Início", Glyph = "\uE80F", Build = BuildHome, OnShow = RefreshHome });
-        _nav.Add(new NavItem { Title = "Jogar", Glyph = "\uE768", Build = BuildPlay, OnShow = RefreshPlayInfo });
-        _nav.Add(new NavItem { Title = "Versões", Glyph = "\uE8F1", Build = BuildVersions, OnShow = RefreshVersionsPage });
-        _nav.Add(new NavItem { Title = "Mods", Glyph = "\uE74C", Build = BuildMods, OnShow = OnModsShown });
-        _nav.Add(new NavItem { Title = "Visual", Glyph = "\uE790", Build = BuildVisual });
-        _nav.Add(new NavItem { Title = "Ajustes", Glyph = "\uE713", Build = BuildSettings });
+        AddNavItems();
 
         var navGrid = new Grid();
         var pill = new Grid { Height = 46, VerticalAlignment = VerticalAlignment.Top, RenderTransform = _pillT };
@@ -856,13 +875,216 @@ public sealed class BeautifulWindow : Window
         };
     }
 
+    // ---------- Menu em cima (só ícones) ----------
+
+    private static bool IsTop => BeautyTheme.Look.Sidebar == "top";
+    private static double TopBtnW => BeautyTheme.Look.NavLabels ? 86 : 60;
+    private static double TopBtnH => BeautyTheme.Look.NavLabels ? 60 : 46;
+    private const double TopGap = 6;
+    private static double TopPitch => TopBtnW + TopGap;
+
+    private void AddNavItems()
+    {
+        _nav.Add(new NavItem { Title = "Início", Glyph = "\uE80F", Build = BuildHome, OnShow = RefreshHome });
+        _nav.Add(new NavItem { Title = "Jogar", Glyph = "\uE768", Build = BuildPlay, OnShow = RefreshPlayInfo });
+        _nav.Add(new NavItem { Title = "Versões", Glyph = "\uE8F1", Build = BuildVersions, OnShow = RefreshVersionsPage });
+        _nav.Add(new NavItem { Title = "Mods", Glyph = "\uE74C", Build = BuildMods, OnShow = OnModsShown });
+        _nav.Add(new NavItem { Title = "Visual", Glyph = "\uE790", Build = BuildVisual });
+        _nav.Add(new NavItem { Title = "Ajustes", Glyph = "\uE713", Build = BuildSettings });
+    }
+
+    // O logo do launcher (o que a pessoa escolheu na aba Visual). Clicar leva para a aba Visual, onde dá para trocar.
+    private Image? MakeLogoImage(double size)
+    {
+        try
+        {
+            var img = new Image
+            {
+                Source = LogoStore.Load(_main.SplashIconChoice, (int)(size * 3)),
+                Width = size,
+                Height = size,
+                Cursor = Cursors.Hand,
+                ToolTip = "Trocar o ícone (aba Visual)"
+            };
+            RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+            HoverLift(img, 1.12);
+            img.MouseLeftButtonUp += (_, _) => Navigate(VisualTab);
+            return img;
+        }
+        catch { return null; }
+    }
+
+    private Border BuildTopBar()
+    {
+        AddNavItems();
+        var labels = BeautyTheme.Look.NavLabels;
+
+        var g = new Grid();
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+        // Esquerda: logo + nome
+        var brand = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Left };
+        var logo = MakeLogoImage(42);
+        if (logo != null)
+        {
+            logo.Margin = new Thickness(0, 0, 12, 0);
+            brand.Children.Add(logo);
+        }
+        var names = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        names.Children.Add(Txt("MOONLIGHT", 17, "#FFFFFF", FontWeights.Bold));
+        names.Children.Add(new TextBlock
+        {
+            Text = "B E A U T I F U L",
+            FontSize = 8.5,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = B(Pink),
+            Margin = new Thickness(1, 1, 0, 0)
+        });
+        brand.Children.Add(names);
+        g.Children.Add(brand);
+
+        // Centro: pílula que desliza + ícones
+        var navGrid = new Grid { VerticalAlignment = VerticalAlignment.Center };
+        var pill = new Grid
+        {
+            Width = TopBtnW,
+            Height = TopBtnH,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            VerticalAlignment = VerticalAlignment.Top,
+            RenderTransform = _pillT
+        };
+        pill.Children.Add(new Border
+        {
+            CornerRadius = new CornerRadius(BeautyTheme.R(14)),
+            BorderThickness = new Thickness(1),
+            BorderBrush = BeautyTheme.PillBorder,
+            Background = BeautyTheme.PillBg,
+            Effect = new System.Windows.Media.Effects.DropShadowEffect
+            {
+                Color = BeautyTheme.C(BeautyTheme.A1),
+                BlurRadius = 18,
+                ShadowDepth = 0,
+                Opacity = 0.45
+            }
+        });
+        pill.Children.Add(new Border
+        {
+            Width = 20,
+            Height = 3,
+            CornerRadius = new CornerRadius(2),
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Bottom,
+            Margin = new Thickness(0, 0, 0, 3),
+            Background = BeautyTheme.Grad
+        });
+        navGrid.Children.Add(pill);
+
+        var list = new StackPanel { Orientation = Orientation.Horizontal };
+        var style = NavStyle("Center");
+        for (var i = 0; i < _nav.Count; i++)
+        {
+            var idx = i;
+            var it = _nav[i];
+            it.Icon = new TextBlock
+            {
+                Text = it.Glyph,
+                FontFamily = Mdl,
+                FontSize = labels ? 18 : 21,
+                TextAlignment = TextAlignment.Center,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                Foreground = B(MutedC)
+            };
+            it.Label = Txt(it.Title, 11, SoftC, FontWeights.SemiBold);
+            it.Label.HorizontalAlignment = HorizontalAlignment.Center;
+            it.Label.Margin = new Thickness(0, 3, 0, 0);
+            if (!labels) it.Label.Visibility = Visibility.Collapsed;
+
+            var col = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            col.Children.Add(it.Icon);
+            col.Children.Add(it.Label);
+
+            it.Btn = new Button
+            {
+                Width = TopBtnW,
+                Height = TopBtnH,
+                Margin = new Thickness(0, 0, TopGap, 0),
+                Padding = new Thickness(0),
+                Style = style,
+                Content = col,
+                ToolTip = it.Title + "  (Ctrl+" + (i + 1) + ")"
+            };
+            it.Btn.Click += (_, _) => Navigate(idx);
+            list.Children.Add(it.Btn);
+        }
+        navGrid.Children.Add(list);
+        // o último botão não precisa da folga da direita
+        navGrid.Margin = new Thickness(0, 0, -TopGap, 0);
+        Grid.SetColumn(navGrid, 1);
+        g.Children.Add(navGrid);
+
+        // Direita: conta
+        _chipInitial.FontSize = 15;
+        _chipInitial.FontWeight = FontWeights.Bold;
+        _chipInitial.Foreground = Brushes.White;
+        _chipInitial.HorizontalAlignment = HorizontalAlignment.Center;
+        _chipInitial.VerticalAlignment = VerticalAlignment.Center;
+        var avatar = new Border
+        {
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(18),
+            Background = BeautyTheme.GradDiag,
+            Child = _chipInitial,
+            Margin = new Thickness(0, 0, 10, 0)
+        };
+        _chipName.FontSize = 13;
+        _chipName.FontWeight = FontWeights.SemiBold;
+        _chipName.Foreground = Brushes.White;
+        _chipName.TextTrimming = TextTrimming.CharacterEllipsis;
+        _chipName.MaxWidth = 130;
+        _chipType.FontSize = 10;
+        _chipType.Foreground = B(MutedC);
+        var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+        who.Children.Add(_chipName);
+        who.Children.Add(_chipType);
+        var chipRow = new StackPanel { Orientation = Orientation.Horizontal };
+        chipRow.Children.Add(avatar);
+        chipRow.Children.Add(who);
+        var chip = new Button
+        {
+            Height = 52,
+            Padding = new Thickness(10, 0, 14, 0),
+            Style = NavStyle("Left"),
+            Content = chipRow,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            ToolTip = "Trocar ou adicionar conta"
+        };
+        chip.Click += (_, _) => OpenAccounts();
+        Grid.SetColumn(chip, 2);
+        g.Children.Add(chip);
+
+        return new Border
+        {
+            Margin = new Thickness(18, 16, 18, 8),
+            Padding = new Thickness(16, 8, 10, 8),
+            CornerRadius = new CornerRadius(BeautyTheme.R(26)),
+            BorderThickness = new Thickness(1),
+            Background = BeautyTheme.PanelBg,
+            BorderBrush = BeautyTheme.PanelBorder,
+            Child = g
+        };
+    }
+
     private void MovePill(int index)
     {
-        var a = new DoubleAnimation(index * NavPitch, TimeSpan.FromMilliseconds(460))
+        var top = IsTop;
+        var a = new DoubleAnimation(index * (top ? TopPitch : NavPitch), TimeSpan.FromMilliseconds(460))
         {
             EasingFunction = new BackEase { Amplitude = 0.35, EasingMode = EasingMode.EaseOut }
         };
-        _pillT.BeginAnimation(TranslateTransform.YProperty, a);
+        _pillT.BeginAnimation(top ? TranslateTransform.XProperty : TranslateTransform.YProperty, a);
         for (var i = 0; i < _nav.Count; i++)
         {
             _nav[i].Icon.Foreground = B(i == index ? Pink : MutedC);
@@ -954,7 +1176,10 @@ public sealed class BeautifulWindow : Window
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         _sidebar.Opacity = 0;
         _sidebar.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(600)) { EasingFunction = ease });
-        _sideT.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-60, 0, TimeSpan.FromMilliseconds(700)) { EasingFunction = ease });
+        if (IsTop)
+            _sideT.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(-50, 0, TimeSpan.FromMilliseconds(700)) { EasingFunction = ease });
+        else
+            _sideT.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-60, 0, TimeSpan.FromMilliseconds(700)) { EasingFunction = ease });
     }
 
     // =====================================================================
@@ -1505,16 +1730,87 @@ public sealed class BeautifulWindow : Window
     //  Aba Versões
     // =====================================================================
 
+    private static string LoaderEmoji(Loader l) => l switch
+    {
+        Loader.Vanilla => "🍃",
+        Loader.OptiFine => "⚡",
+        Loader.Forge => "🔨",
+        Loader.Fabric => "🧵",
+        Loader.NeoForge => "🦊",
+        Loader.ForgeOptiFine => "🔨⚡",
+        _ => "🧩"
+    };
+
+    // Banner (pixel art) de cada tipo de versão, em cache (pincel congelado e compartilhado).
+    private static ImageBrush? VersionArt(string art)
+    {
+        if (VerArt.TryGetValue(art, out var hit)) return hit;
+        try
+        {
+            var bi = new BitmapImage();
+            bi.BeginInit();
+            bi.UriSource = new Uri($"pack://application:,,,/Assets/versions/{art}.png", UriKind.Absolute);
+            bi.CacheOption = BitmapCacheOption.OnLoad;
+            bi.EndInit();
+            bi.Freeze();
+            var brush = new ImageBrush(bi) { Stretch = Stretch.UniformToFill, AlignmentX = AlignmentX.Center, AlignmentY = AlignmentY.Center };
+            brush.Freeze();
+            VerArt[art] = brush;
+            return brush;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private FrameworkElement BuildVersions()
     {
         var root = new Grid();
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
-        root.Children.Add(Header("Versões", "Toque numa versão para escolher. Duas vezes para ir direto ao Jogar."));
+        root.Children.Add(Header("Versões e modos", "Escolha o modo (Vanilla, Fabric, Forge…) e a versão aqui mesmo. É só tocar e jogar lá embaixo."));
 
-        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 14) };
+        // ---- Modos (os "programas") ----
+        var chips = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
+        _loaderChips.Clear();
+        foreach (var l in Enum.GetValues<Loader>())
+        {
+            var loader = l;
+            var label = new StackPanel { Orientation = Orientation.Horizontal };
+            label.Children.Add(new TextBlock { Text = LoaderEmoji(l), FontSize = 15, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center });
+            label.Children.Add(Txt(MainWindow.LiteLoaderTitle(l), 13.5, "#FFFFFF", FontWeights.SemiBold));
+            var chip = new Border
+            {
+                Height = 40,
+                Padding = new Thickness(16, 0, 16, 0),
+                Margin = new Thickness(0, 0, 10, 8),
+                CornerRadius = new CornerRadius(BeautyTheme.R(20)),
+                BorderThickness = new Thickness(1.5),
+                Cursor = Cursors.Hand,
+                Child = label,
+                ToolTip = MainWindow.BeautyLoaderDesc(l)
+            };
+            chip.MouseLeftButtonUp += (_, _) =>
+            {
+                if (_main.LiteLoader == loader) return;
+                _main.LiteSetLoader(loader);
+                UpdateLoaderChips();
+                RefreshVersions();
+            };
+            HoverLift(chip, 1.05);
+            _loaderChips[l] = chip;
+            chips.Children.Add(chip);
+        }
+        Grid.SetRow(chips, 1);
+        root.Children.Add(chips);
+
+        // ---- Busca ----
+        var bar = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 4, 0, 14) };
         var search = Field(out var tb, "Buscar versão (ex.: 1.20)", 260);
         _verSearch = tb;
         tb.TextChanged += (_, _) => RefreshVersionsPage();
@@ -1530,20 +1826,70 @@ public sealed class BeautifulWindow : Window
         _verCount.VerticalAlignment = VerticalAlignment.Center;
         _verCount.Margin = new Thickness(16, 0, 0, 0);
         bar.Children.Add(_verCount);
-        Grid.SetRow(bar, 1);
+        Grid.SetRow(bar, 2);
         root.Children.Add(bar);
 
         _verWrap = new WrapPanel();
         var sv = Scroll(_verWrap);
-        Grid.SetRow(sv, 2);
+        Grid.SetRow(sv, 3);
         root.Children.Add(sv);
+
+        // ---- Barra de jogar (fica sempre embaixo) ----
+        _verBarText = Txt("", 15, "#FFFFFF", FontWeights.Bold);
+        _verBarText.VerticalAlignment = VerticalAlignment.Center;
+        _verBarText.TextTrimming = TextTrimming.CharacterEllipsis;
+        var play = new Button
+        {
+            Content = "JOGAR  ▶",
+            Width = 190,
+            Height = 46,
+            FontSize = 16,
+            FontWeight = FontWeights.Bold,
+            Style = BeautyTheme.AccentButton("14", "22")
+        };
+        play.Click += (_, _) => DoPlay();
+        _playButtons.Add(play);
+
+        var barRow = new Grid();
+        barRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        barRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        barRow.Children.Add(_verBarText);
+        Grid.SetColumn(play, 1);
+        barRow.Children.Add(play);
+
+        var playStack = new StackPanel();
+        playStack.Children.Add(barRow);
+        var pbar = MakeBar();
+        pbar.Margin = new Thickness(0, 10, 0, 0);
+        playStack.Children.Add(pbar);
+        var pstatus = MakeStatus();
+        pstatus.Margin = new Thickness(0, 4, 0, 0);
+        playStack.Children.Add(pstatus);
+        var playCard = Card(playStack, 14, 18);
+        playCard.Margin = new Thickness(0, 12, 0, 0);
+        Grid.SetRow(playCard, 4);
+        root.Children.Add(playCard);
+
+        UpdateLoaderChips();
         return root;
+    }
+
+    private void UpdateLoaderChips()
+    {
+        var cur = _main.LiteLoader;
+        foreach (var (l, chip) in _loaderChips)
+        {
+            var on = l == cur;
+            chip.Background = on ? BeautyTheme.Grad : B("#1CFFFFFF");
+            chip.BorderBrush = on ? B("#CCFFFFFF") : B("#33FFFFFF");
+        }
     }
 
     private void RefreshVersionsPage()
     {
         if (_verWrap == null) return;
 
+        UpdateLoaderChips();
         var q = _verSearch?.Text.Trim() ?? "";
         IEnumerable<string> list = _main.LiteVersions;
         if (_verOnlyInstalled) list = list.Where(_main.LiteIsInstalled);
@@ -1569,30 +1915,74 @@ public sealed class BeautifulWindow : Window
         {
             var version = v;
             var installed = _main.LiteIsInstalled(v);
-            var s = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-            s.Children.Add(Txt(v, 21, "#FFFFFF", FontWeights.Bold));
-            s.Children.Add(Txt(installed ? "✔ Baixada" : "☁ Online", 11.5, installed ? "#86EFAC" : MutedC));
+            var theme = VersionLore.For(v);
+            var accent = BeautyTheme.TryHex(theme.Accent, out var ah) ? ah : Pink;
+
+            // Banner de pixel art da versão, com o emoji da atualização
+            var banner = new Border
+            {
+                Height = 70,
+                CornerRadius = new CornerRadius(BeautyTheme.R(15), BeautyTheme.R(15), 0, 0),
+                Background = (Brush?)VersionArt(theme.Art) ?? B(accent)
+            };
+            RenderOptions.SetBitmapScalingMode(banner, BitmapScalingMode.NearestNeighbor);
+            var bannerGrid = new Grid();
+            bannerGrid.Children.Add(new Border
+            {
+                CornerRadius = banner.CornerRadius,
+                Background = new LinearGradientBrush(Color.FromArgb(0, 0, 0, 0), Color.FromArgb(0xB0, 8, 10, 30), 90)
+            });
+            bannerGrid.Children.Add(new TextBlock
+            {
+                Text = theme.Emoji,
+                FontSize = 20,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Top,
+                Margin = new Thickness(0, 6, 9, 0)
+            });
+            if (installed)
+                bannerGrid.Children.Add(new Border
+                {
+                    HorizontalAlignment = HorizontalAlignment.Left,
+                    VerticalAlignment = VerticalAlignment.Top,
+                    Margin = new Thickness(8, 8, 0, 0),
+                    Padding = new Thickness(7, 2, 7, 2),
+                    CornerRadius = new CornerRadius(8),
+                    Background = B("#CC0B3B22"),
+                    Child = Txt("✔ Baixada", 10.5, "#86EFAC", FontWeights.SemiBold)
+                });
+            banner.Child = bannerGrid;
+
+            var info = new StackPanel { Margin = new Thickness(12, 8, 10, 8) };
+            info.Children.Add(Txt(v, 19, "#FFFFFF", FontWeights.Bold));
+            var sub = Txt(theme.Name, 11, MutedC);
+            sub.TextTrimming = TextTrimming.CharacterEllipsis;
+            info.Children.Add(sub);
+
+            var body = new StackPanel();
+            body.Children.Add(banner);
+            body.Children.Add(info);
+
             var card = new Border
             {
-                Width = 150,
-                Height = 84,
+                Width = 176,
                 CornerRadius = new CornerRadius(BeautyTheme.R(16)),
                 BorderThickness = new Thickness(1.5),
-                Padding = new Thickness(16, 0, 10, 0),
                 Cursor = Cursors.Hand,
-                Child = s
+                Child = body,
+                ToolTip = theme.Description
             };
-            card.MouseLeftButtonUp += (_, e) =>
+            card.MouseLeftButtonUp += (_, _) =>
             {
                 _main.LiteSelectVersion(version);
-                if (e.ClickCount >= 2) Navigate(1);
                 RefreshVersions();
             };
             HoverLift(card);
             _verCards[v] = card;
             var wrap = new Border { Child = card, Margin = new Thickness(0, 0, 12, 12) };
             _verWrap.Children.Add(wrap);
-            Reveal(wrap, Math.Min(i++, 24) * 22, 14);
+            if (i < 24) Reveal(wrap, i * 22, 14);   // só os primeiros animam (150 animações juntas pesavam)
+            i++;
         }
         UpdateVersionSelection();
     }
@@ -1605,7 +1995,12 @@ public sealed class BeautifulWindow : Window
             var on = v == sel;
             card.BorderBrush = on ? B(Pink) : B("#33FFFFFF");
             card.Background = on ? BeautyTheme.SelBg : BeautyTheme.CardBg;
+            card.Effect = on
+                ? new System.Windows.Media.Effects.DropShadowEffect { Color = BeautyTheme.C(BeautyTheme.A1), BlurRadius = 20, ShadowDepth = 0, Opacity = 0.55 }
+                : null;
         }
+        if (_verBarText != null)
+            _verBarText.Text = $"{LoaderEmoji(_main.LiteLoader)}  {MainWindow.LiteLoaderTitle(_main.LiteLoader)}   ·   {sel ?? "escolha uma versão"}";
     }
 
     // =====================================================================
@@ -1832,6 +2227,7 @@ public sealed class BeautifulWindow : Window
             _modsWrap.Children.Add(wrap);
             Reveal(wrap, Math.Min(i++, 14) * 40, 16);
         }
+        _main.BeautyColorize(items);
         ApplyDescLanguage();
     }
 
@@ -1845,7 +2241,9 @@ public sealed class BeautifulWindow : Window
             CornerRadius = new CornerRadius(14),
             Background = B("#26FFFFFF"),
             VerticalAlignment = VerticalAlignment.Top,
-            Margin = new Thickness(0, 0, 14, 0),
+            Margin = new Thickness(0, -36, 14, 0),
+            BorderBrush = B("#FF171A33"),
+            BorderThickness = new Thickness(3),
             ClipToBounds = true,
             Child = new TextBlock
             {
@@ -1949,7 +2347,12 @@ public sealed class BeautifulWindow : Window
         Grid.SetColumn(text, 1);
         grid.Children.Add(text);
 
-        var card = Card(grid, 16, 18);
+        // Banner no alto do cartão (a imagem do mod ou, sem banner, a cor dele), com o ícone por cima.
+        grid.Margin = new Thickness(16, 0, 16, 16);
+        var body = new StackPanel();
+        body.Children.Add(BuildModBanner(item));
+        body.Children.Add(grid);
+        var card = Card(body, 0, 18);
         card.Width = 372;
         HoverLift(card, 1.025);
 
@@ -1968,6 +2371,74 @@ public sealed class BeautifulWindow : Window
             win.ShowDialog();
         };
         return card;
+    }
+
+    // Faixa de cima do cartão do mod: o banner do Modrinth/CurseForge; sem banner, um degradê com a cor do mod
+    // (a que o site informa ou a tirada da foto) e bolhas suaves, para nenhum cartão ficar sem graça.
+    private UIElement BuildModBanner(ContentItem item)
+    {
+        var r = BeautyTheme.R(18);
+        var holder = new Border
+        {
+            Height = 96,
+            CornerRadius = new CornerRadius(Math.Max(0, r - 1), Math.Max(0, r - 1), 0, 0),
+            ClipToBounds = true,
+            Background = item.Accent.Strip
+        };
+        var layers = new Grid();
+        holder.Child = layers;
+
+        var tint = new Border { Background = item.Accent.Strip };
+        layers.Children.Add(tint);
+        item.Accent.PropertyChanged += (_, _) => Dispatcher.InvokeAsync(() => tint.Background = item.Accent.Strip);
+
+        // bolhas decorativas (aparecem melhor quando não há banner)
+        var bubbles = new Canvas { IsHitTestVisible = false };
+        var seed = (item.Title ?? "").GetHashCode() & 0x7FFFFFFF;
+        for (var k = 0; k < 3; k++)
+        {
+            var size = 46 + (seed >> (k * 3)) % 60;
+            var bub = new Ellipse
+            {
+                Width = size,
+                Height = size,
+                Fill = new SolidColorBrush(Color.FromArgb((byte)(26 + k * 8), 255, 255, 255))
+            };
+            Canvas.SetLeft(bub, 30 + ((seed >> (k * 5)) % 300));
+            Canvas.SetTop(bub, -size / 3.0 + ((seed >> (k * 7)) % 40));
+            bubbles.Children.Add(bub);
+        }
+        layers.Children.Add(bubbles);
+
+        if (item.BannerUrl.StartsWith("http"))
+        {
+            try
+            {
+                var bmp = new BitmapImage();
+                bmp.BeginInit();
+                bmp.UriSource = new Uri(item.BannerUrl);
+                bmp.DecodePixelWidth = 744;
+                bmp.EndInit(); // sem OnLoad: baixa em segundo plano e não trava a tela
+                var img = new Image { Source = bmp, Stretch = Stretch.UniformToFill, Opacity = 0 };
+                RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
+                void FadeIn() => img.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(320)));
+                if (bmp.IsDownloading)
+                    bmp.DownloadCompleted += (_, _) => FadeIn();
+                else
+                    FadeIn();
+                bmp.DownloadFailed += (_, _) => layers.Children.Remove(img);
+                layers.Children.Add(img);
+            }
+            catch { /* sem banner: fica a cor do mod */ }
+        }
+
+        // escurece embaixo para o ícone e o texto ficarem legíveis
+        layers.Children.Add(new Border
+        {
+            IsHitTestVisible = false,
+            Background = new LinearGradientBrush(Color.FromArgb(0, 10, 12, 30), Color.FromArgb(0x99, 10, 12, 30), 90)
+        });
+        return holder;
     }
 
     // Põe todas as legendas na tela no idioma escolhido. Só a descrição muda: título, autor e números ficam como estão.
@@ -2321,6 +2792,8 @@ public sealed class BeautifulWindow : Window
         var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
         var preview = Dot(get(), 34);
         preview.Margin = new Thickness(0, 0, 10, 0);
+        preview.Cursor = Cursors.Hand;
+        preview.ToolTip = "Abrir o seletor de cores";
         row.Children.Add(preview);
 
         var field = Field(out var tb, "#RRGGBB", 130);
@@ -2353,6 +2826,31 @@ public sealed class BeautifulWindow : Window
         {
             if (e.Key == Key.Enter) Commit();
         };
+
+        // Seletor de cores: quadrado, arco-íris, código, conta-gotas e últimas cores.
+        void OpenPicker()
+        {
+            var picked = BeautyColorPicker.Pick(this, BeautyTheme.TryHex(tb.Text, out var cur) ? cur : get());
+            if (picked == null) return;
+            var recent = BeautyTheme.Look.RecentColors;
+            recent.RemoveAll(c => string.Equals(c, picked, StringComparison.OrdinalIgnoreCase));
+            recent.Insert(0, picked);
+            if (recent.Count > 5) recent.RemoveRange(5, recent.Count - 5);
+            set(picked);
+            ApplyLookNow();
+        }
+        var pickBtn = new Button
+        {
+            Content = new TextBlock { Text = "\uE790", FontFamily = Mdl, FontSize = 16, Foreground = Brushes.White },
+            Width = 38,
+            Height = 38,
+            Margin = new Thickness(10, 0, 0, 0),
+            ToolTip = "Seletor de cores (com conta-gotas)",
+            Style = BeautyTheme.GlassButton("11")
+        };
+        pickBtn.Click += (_, _) => OpenPicker();
+        preview.MouseLeftButtonUp += (_, _) => OpenPicker();
+        row.Children.Add(pickBtn);
         row.Children.Add(apply);
         col.Children.Add(row);
 
@@ -2407,6 +2905,85 @@ public sealed class BeautifulWindow : Window
         foreach (var preset in BeautyTheme.Presets) tiles.Children.Add(PresetTile(preset));
         themes.Children.Add(tiles);
         stack.Children.Add(SectionCard(themes));
+
+        // ---- Ícone do launcher ----
+        var icons = Section("Ícone do launcher", "O desenho que aparece no menu, na barra da janela e na abertura. Escolha um pronto ou use uma imagem sua.");
+        var iconWrap = new WrapPanel();
+        var currentIcon = _main.SplashIconChoice;
+        foreach (var lp in LogoStore.Presets)
+        {
+            var key = lp.Key;
+            var on = currentIcon == key;
+            var pic = new Image { Width = 52, Height = 52, Margin = new Thickness(0, 0, 0, 6) };
+            try { pic.Source = LogoStore.Load(key, 128); } catch { /* sem figura */ }
+            RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.HighQuality);
+            var cell = new StackPanel();
+            cell.Children.Add(pic);
+            var cap = Txt(lp.Label, 11.5, "#FFFFFF", FontWeights.SemiBold);
+            cap.HorizontalAlignment = HorizontalAlignment.Center;
+            cell.Children.Add(cap);
+            var tile = new Border
+            {
+                Width = 96,
+                Padding = new Thickness(8, 10, 8, 8),
+                Margin = new Thickness(0, 0, 12, 12),
+                CornerRadius = new CornerRadius(BeautyTheme.R(14)),
+                BorderThickness = new Thickness(1.5),
+                BorderBrush = on ? B(Pink) : B("#33FFFFFF"),
+                Background = B("#18FFFFFF"),
+                Cursor = Cursors.Hand,
+                Child = cell
+            };
+            HoverLift(tile, 1.06);
+            tile.MouseLeftButtonUp += (_, _) =>
+            {
+                _main.SetSplashIcon(key);
+                ApplyLookNow();
+            };
+            iconWrap.Children.Add(tile);
+        }
+        if (LogoStore.HasCustom)
+        {
+            var pic = new Image { Width = 52, Height = 52, Margin = new Thickness(0, 0, 0, 6) };
+            try { pic.Source = LogoStore.Load(LogoStore.CustomKey, 128); } catch { /* sem figura */ }
+            var cell = new StackPanel();
+            cell.Children.Add(pic);
+            var cap = Txt("Sua imagem", 11.5, "#FFFFFF", FontWeights.SemiBold);
+            cap.HorizontalAlignment = HorizontalAlignment.Center;
+            cell.Children.Add(cap);
+            var tile = new Border
+            {
+                Width = 96,
+                Padding = new Thickness(8, 10, 8, 8),
+                Margin = new Thickness(0, 0, 12, 12),
+                CornerRadius = new CornerRadius(BeautyTheme.R(14)),
+                BorderThickness = new Thickness(1.5),
+                BorderBrush = currentIcon == LogoStore.CustomKey ? B(Pink) : B("#33FFFFFF"),
+                Background = B("#18FFFFFF"),
+                Cursor = Cursors.Hand,
+                Child = cell
+            };
+            HoverLift(tile, 1.06);
+            tile.MouseLeftButtonUp += (_, _) =>
+            {
+                _main.SetSplashIcon(LogoStore.CustomKey);
+                ApplyLookNow();
+            };
+            iconWrap.Children.Add(tile);
+        }
+        icons.Children.Add(iconWrap);
+        icons.Children.Add(ActionButton("🖼  Usar uma imagem minha…", () =>
+        {
+            var dlg = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Escolha a imagem do ícone",
+                Filter = "Imagens (*.png;*.jpg;*.jpeg;*.bmp;*.ico)|*.png;*.jpg;*.jpeg;*.bmp;*.ico"
+            };
+            if (dlg.ShowDialog(this) != true) return;
+            if (_main.SetSplashCustom(dlg.FileName)) ApplyLookNow();
+            else SetLookMsg("Não consegui ler essa imagem. Tente um PNG ou JPG.");
+        }));
+        stack.Children.Add(SectionCard(icons));
 
         // ---- Cores ----
         var colors = Section("Cores", "Escolha uma cor pronta ou digite um código (ex.: #FF4FA3) e toque em Aplicar.");
@@ -2478,14 +3055,21 @@ public sealed class BeautifulWindow : Window
                 ApplyLookNow();
             }).Root);
 
-        shape.Children.Add(FieldLabel("MENU LATERAL", 14));
-        var sideKeys = new[] { "wide", "compact" };
-        shape.Children.Add(Segmented(new[] { "Largo", "Compacto (só ícones)" },
-            Math.Max(0, Array.IndexOf(sideKeys, look.Sidebar)), 160, i =>
+        shape.Children.Add(FieldLabel("MENU (ABAS)", 14));
+        var sideKeys = new[] { "top", "wide", "compact" };
+        shape.Children.Add(Segmented(new[] { "⬆ Em cima (ícones)", "◧ Lateral larga", "▯ Lateral compacta" },
+            Math.Max(0, Array.IndexOf(sideKeys, look.Sidebar)), 150, i =>
             {
                 BeautyTheme.Look.Sidebar = sideKeys[i];
                 ApplyLookNow();
             }).Root);
+        var navLabels = new CheckBox { Style = check, Content = "Mostrar o nome embaixo dos ícones (menu em cima)", IsChecked = look.NavLabels, Margin = new Thickness(1, 12, 0, 0) };
+        navLabels.Click += (_, _) =>
+        {
+            BeautyTheme.Look.NavLabels = navLabels.IsChecked == true;
+            ApplyLookNow();
+        };
+        shape.Children.Add(navLabels);
 
         shape.Children.Add(SliderRow("TAMANHO DA INTERFACE", 85, 130, 5, look.Zoom,
             v => (int)v + "%", v => BeautyTheme.Look.Zoom = (int)v));

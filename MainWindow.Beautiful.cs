@@ -14,6 +14,12 @@ public partial class MainWindow
     private BeautifulWindow? _beauty;
     private bool _startBeauty; // o launcher abriu com o modo Beautiful já escolhido
 
+    /// <summary>Pega a cor de cada mod pela foto dele (usada nos cartões sem banner do modo Beautiful).</summary>
+    internal void BeautyColorize(List<ContentItem> items)
+    {
+        if (items is { Count: > 0 }) _ = ColorizeAsync(items);
+    }
+
     private void EnterBeautyMode()
     {
         if (_beauty != null) return;

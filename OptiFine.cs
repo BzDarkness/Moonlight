@@ -48,52 +48,98 @@ internal static class OptiFineCatalog
 
     // ---------- Lista ----------
 
-    /// <summary>A melhor (mais nova) versão do OptiFine para cada versão do Minecraft.</summary>
-    public static async Task<List<OptiFineBuild>> GetBestPerMcAsync(CancellationToken ct = default)
+    private static OptiFineCache? ReadCache()
     {
-        OptiFineCache? cache = null;
         try
         {
             if (File.Exists(CacheFile))
-                cache = JsonSerializer.Deserialize<OptiFineCache>(File.ReadAllText(CacheFile));
+                return JsonSerializer.Deserialize<OptiFineCache>(File.ReadAllText(CacheFile));
         }
         catch { /* cache ruim: ignora */ }
+        return null;
+    }
 
-        if (cache != null && cache.Builds.Count > 0 && DateTime.UtcNow - cache.FetchedUtc < TimeSpan.FromHours(12))
-            return Best(cache.Builds);
-
-        List<OptiFineBuild>? fresh = null;
-        try { fresh = await FetchOfficialAsync(ct); }
-        catch (Exception ex) { LauncherLog.Write("OptiFine: não consegui a lista oficial", ex); }
-
-        if (fresh == null || fresh.Count == 0)
+    private static void SaveCache(List<OptiFineBuild> builds)
+    {
+        try
         {
-            try { fresh = await FetchMirrorAsync(ct); }
-            catch (Exception ex) { LauncherLog.Write("OptiFine: não consegui a lista do espelho", ex); }
+            Directory.CreateDirectory(Dir);
+            File.WriteAllText(CacheFile, JsonSerializer.Serialize(new OptiFineCache
+            {
+                FetchedUtc = DateTime.UtcNow,
+                Builds = builds
+            }));
         }
+        catch { /* cache é opcional */ }
+    }
 
-        if (fresh != null && fresh.Count > 0)
+    // Pergunta ao site oficial e ao espelho AO MESMO TEMPO e fica com quem responder primeiro
+    // (antes tentava o oficial até 30 s e só depois o espelho).
+    private static async Task<List<OptiFineBuild>?> FetchFastestAsync(CancellationToken ct)
+    {
+        var tasks = new List<Task<List<OptiFineBuild>>> { FetchOfficialAsync(ct), FetchMirrorAsync(ct) };
+        while (tasks.Count > 0)
         {
+            var done = await Task.WhenAny(tasks);
+            tasks.Remove(done);
             try
             {
-                Directory.CreateDirectory(Dir);
-                File.WriteAllText(CacheFile, JsonSerializer.Serialize(new OptiFineCache
-                {
-                    FetchedUtc = DateTime.UtcNow,
-                    Builds = fresh
-                }));
+                var r = await done;
+                if (r.Count > 0) return r;
             }
-            catch { /* cache é opcional */ }
-            return Best(fresh);
+            catch (Exception ex) { LauncherLog.Write("OptiFine: uma das fontes da lista falhou", ex); }
+        }
+        return null;
+    }
+
+    /// <summary>A melhor (mais nova) versão do OptiFine para cada versão do Minecraft.</summary>
+    public static Task<List<OptiFineBuild>> GetBestPerMcAsync(CancellationToken ct = default) =>
+        GetBestPerMcAsync(null, ct);
+
+    /// <summary>
+    /// Igual, mas com a lista guardada a lista aparece NA HORA, mesmo velha: a atualização acontece por trás
+    /// e, quando chega algo, <paramref name="onRefreshed"/> é chamado (em outra thread) com a lista nova.
+    /// </summary>
+    public static async Task<List<OptiFineBuild>> GetBestPerMcAsync(Action<List<OptiFineBuild>>? onRefreshed, CancellationToken ct = default)
+    {
+        var cache = ReadCache();
+        var hasCache = cache != null && cache.Builds.Count > 0;
+
+        if (hasCache && DateTime.UtcNow - cache!.FetchedUtc < TimeSpan.FromHours(12))
+            return Best(cache.Builds);
+
+        if (hasCache)
+        {
+            _ = Task.Run(async () =>
+            {
+                try
+                {
+                    var fresh = await FetchFastestAsync(CancellationToken.None);
+                    if (fresh == null || fresh.Count == 0) return;
+                    SaveCache(fresh);
+                    onRefreshed?.Invoke(Best(fresh));
+                }
+                catch (Exception ex) { LauncherLog.Write("OptiFine: não consegui atualizar a lista por trás", ex); }
+            });
+            return Best(cache.Builds);
         }
 
-        // Sem internet: usa a última lista guardada, mesmo velha.
-        return cache != null ? Best(cache.Builds) : new List<OptiFineBuild>();
+        var got = await FetchFastestAsync(ct);
+        if (got != null && got.Count > 0)
+        {
+            SaveCache(got);
+            return Best(got);
+        }
+        return new List<OptiFineBuild>();
     }
 
     /// <summary>Procura o OptiFine de UMA versão do Minecraft (site oficial e espelho), mesmo fora da lista em cache.</summary>
     public static async Task<OptiFineBuild?> FindForMcAsync(string mc, CancellationToken ct = default)
     {
+        // A lista guardada já tem todas as versões: se a pedida está nela, nem vai à internet.
+        var cached = ReadCache()?.Builds.Where(b => b.Mc == mc && b.Type.Length > 0).ToList();
+        if (cached is { Count: > 0 }) return Best(cached).FirstOrDefault();
+
         var found = new List<OptiFineBuild>();
         try
         {

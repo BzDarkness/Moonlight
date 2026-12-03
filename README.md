@@ -2,6 +2,17 @@
 
 Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
+## Novidades da versão 1.9.9 — Beautiful com abas em cima, cores com conta-gotas e banners 🌙✨
+
+- **Abas em cima, só com ícones:** o menu virou uma cápsula de vidro no alto da janela (logo à esquerda, ícones no centro com uma pílula brilhante que desliza, conta à direita). Em **Visual → Vidro e formas → Menu (abas)** dá para voltar ao menu lateral (largo ou compacto) e ligar o **nome embaixo dos ícones**.
+- **Seletor de cores novo:** ao lado de cada cor (principal, secundária e fundo) há um botão 🎨 (e o círculo da cor também abre): quadrado de cor, barra do arco-íris, campo `#RRGGBB`, **conta-gotas** (pega a cor de qualquer ponto da tela; clique direito ou Esc cancela) e as **5 últimas cores** usadas.
+- **Ícone do launcher trocável:** nova seção **Visual → Ícone do launcher** (ícones prontos ou uma imagem sua). Vale para o menu, a barra da janela e a abertura. Clicar no logo do menu leva direto para lá.
+- **Versões e modos juntos:** a aba Versões agora tem os modos (Vanilla, OptiFine, Forge, Fabric, NeoForge…) no alto, a grade de versões com banner de pixel art e o botão **JOGAR** com a barra de progresso embaixo, tudo na mesma tela.
+- **Mods com banner:** cada cartão tem uma faixa no alto com o banner do mod; quem não tem banner ganha um degradê com a cor do mod (a do site ou a tirada da foto).
+- **Boneco 3D da skin não some mais:** ao voltar para uma aba (Jogar, Skins) o boneco agora é redesenhado na hora. Antes, a aba "dormia" e soltava a imagem do desenho, que só voltava se o tamanho da janela mudasse. Se o desenho falhar, ele tenta de novo sozinho (até 5 vezes) em vez de ficar apagado para sempre.
+- **Lista do OptiFine mais rápida:** com a lista guardada ela aparece na hora (mesmo velha) e se atualiza por trás; o site oficial e o espelho são consultados ao mesmo tempo (antes um esperava o outro, até 30 s); versões que já estão na lista nem vão à internet.
+- **Fabric** reaproveita a conexão ao buscar a versão, e a grade de versões do modo Beautiful anima só os primeiros cartões (150 animações juntas pesavam).
+
 ## Novidades da versão 1.9.8 — Beautiful 100% personalizável + modo Completo mais leve 🎨⚡
 
 - **Nova aba 🎨 Visual (Ctrl+5) no modo Beautiful:** 11 **temas prontos** (Lua Rosa, Oceano, Aurora, Floresta, Creeper, Pôr do sol, Sakura, Neon, Sangue, Âmbar, Grafite); **cor principal, secundária e de fundo** por código `#RRGGBB` ou paleta; **fundo** em Estrelas, Auroras, Degradê, Liso ou **uma imagem sua** (com controle de quanto escurecer); quantidade de estrelas; estrelas cadentes; **transparência de vidro dos cartões**; **cantos** retos/suaves/redondos; **menu lateral** largo ou compacto (só ícones); **tamanho da interface** (85% a 130%); **8 fontes**; velocidade do movimento. Tudo é aplicado na hora, na mesma posição da janela.

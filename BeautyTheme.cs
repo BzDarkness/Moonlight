@@ -43,7 +43,9 @@ internal sealed class BeautyLook
     // Vidro, formas e tamanho
     public int Glass { get; set; } = 100;              // opacidade dos cartões (40 a 100)
     public string Corners { get; set; } = "soft";      // sharp | soft | round
-    public string Sidebar { get; set; } = "wide";      // wide | compact
+    public string Sidebar { get; set; } = "top";       // top (abas em cima, só ícones) | wide | compact
+    public bool NavLabels { get; set; }                // menu em cima: mostra o nome embaixo de cada ícone
+    public List<string> RecentColors { get; set; } = new();   // últimas cores escolhidas no seletor (até 5)
     public int Zoom { get; set; } = 100;               // tamanho da interface em % (85 a 130)
     public string Font { get; set; } = "Segoe UI Variable Display, Segoe UI";
 
@@ -186,7 +188,9 @@ internal static class BeautyTheme
         l.Zoom = Math.Clamp(l.Zoom, 85, 130);
         l.Speed = double.IsNaN(l.Speed) ? 1 : Math.Clamp(l.Speed, 0.3, 3);
         l.Corners = l.Corners is "sharp" or "soft" or "round" ? l.Corners : "soft";
-        l.Sidebar = l.Sidebar is "wide" or "compact" ? l.Sidebar : "wide";
+        l.Sidebar = l.Sidebar is "top" or "wide" or "compact" ? l.Sidebar : "top";
+        l.RecentColors ??= new List<string>();
+        l.RecentColors = l.RecentColors.Where(c => TryHex(c, out _)).Take(5).ToList();
 
         if (string.IsNullOrWhiteSpace(l.Font) || !Fonts.Any(f => f.Family == l.Font)) l.Font = d.Font;
     }

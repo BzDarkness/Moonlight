@@ -365,7 +365,13 @@ public partial class MainWindow
         _ofLoading = true;
         try
         {
-            _ofBuilds = await OptiFineCatalog.GetBestPerMcAsync();
+            _ofBuilds = await OptiFineCatalog.GetBestPerMcAsync(fresh => Dispatcher.BeginInvoke(new Action(() =>
+            {
+                // a lista guardada era velha e a nova chegou por trás: atualiza a tela sozinha
+                _ofBuilds = fresh;
+                _ofLoaded = fresh.Count > 0;
+                if (_loader is Loader.OptiFine or Loader.ForgeOptiFine) ApplyLoader();
+            })));
             _ofLoaded = _ofBuilds.Count > 0;
         }
         catch (Exception ex)
