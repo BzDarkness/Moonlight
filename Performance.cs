@@ -25,6 +25,9 @@ public static class Perf
     /// <summary>Resultado final: true = usar o visual leve.</summary>
     public static bool Light { get; private set; }
 
+    /// <summary>Limite de quadros por segundo das animações (0 = padrão do WPF, 60). Só vale a partir da próxima abertura.</summary>
+    public static int FpsCap { get; private set; }
+
     /// <summary>Disparado quando o jogador troca o modo na aba Ajustes.</summary>
     public static event Action? Changed;
 
@@ -35,6 +38,7 @@ public static class Perf
     public static void Initialize()
     {
         string? saved = null;
+        var cap = 0;
         try
         {
             if (File.Exists(SettingsFile))
@@ -42,20 +46,26 @@ public static class Perf
                 using var doc = JsonDocument.Parse(File.ReadAllText(SettingsFile));
                 if (doc.RootElement.TryGetProperty("PerfMode", out var pm) && pm.ValueKind == JsonValueKind.String)
                     saved = pm.GetString();
+                if (doc.RootElement.TryGetProperty("FpsCap", out var fc) && fc.ValueKind == JsonValueKind.Number
+                    && fc.TryGetInt32(out var parsed))
+                    cap = parsed;
             }
         }
         catch { /* arquivo ruim: usa o automático */ }
 
         Resolve(saved);
+        FpsCap = (cap is 20 or 30 or 60) ? cap : 0;
 
-        // No modo leve, TODAS as animações do programa passam a rodar a 20 quadros por segundo.
+        // No modo leve, TODAS as animações do programa passam a rodar a 20 quadros por segundo; nos outros modos
+        // vale o limite que o jogador escolheu (30 ou 20), que poupa CPU/GPU em PCs fracos e notebooks.
         // (Isso só pode ser definido uma vez por execução; por isso vale a partir da próxima abertura.)
-        if (Light)
+        var fps = Light ? 20 : ((FpsCap is 20 or 30) ? FpsCap : 0);
+        if (fps > 0)
         {
             try
             {
                 Timeline.DesiredFrameRateProperty.OverrideMetadata(typeof(Timeline),
-                    new FrameworkPropertyMetadata { DefaultValue = 20 });
+                    new FrameworkPropertyMetadata { DefaultValue = fps });
             }
             catch { /* já tinha sido definido */ }
         }

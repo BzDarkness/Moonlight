@@ -2,6 +2,15 @@
 
 Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
+## Novidades da versão 1.9.8 — Beautiful 100% personalizável + modo Completo mais leve 🎨⚡
+
+- **Nova aba 🎨 Visual (Ctrl+5) no modo Beautiful:** 11 **temas prontos** (Lua Rosa, Oceano, Aurora, Floresta, Creeper, Pôr do sol, Sakura, Neon, Sangue, Âmbar, Grafite); **cor principal, secundária e de fundo** por código `#RRGGBB` ou paleta; **fundo** em Estrelas, Auroras, Degradê, Liso ou **uma imagem sua** (com controle de quanto escurecer); quantidade de estrelas; estrelas cadentes; **transparência de vidro dos cartões**; **cantos** retos/suaves/redondos; **menu lateral** largo ou compacto (só ícones); **tamanho da interface** (85% a 130%); **8 fontes**; velocidade do movimento. Tudo é aplicado na hora, na mesma posição da janela.
+- **Compartilhe seu tema:** *Copiar código do tema* gera um código `MLB1:…` que um amigo cola em *Colar código de tema*. A imagem de fundo não vai no código (é só do seu PC).
+- O visual fica em `%AppData%\MoonlightLauncher\beautiful-look.json` (separado do `settings.json`). *Voltar ao padrão* restaura tudo.
+- **Início renovado:** etiquetas de modo/versão, brilho atrás da lua, ícones em destaque nos números, atalhos rápidos (Procurar mods, Personalizar o visual, Pasta do jogo, Estrela cadente) e controles deslizantes bonitos. Corrigido o "vv1.9.x" no rodapé do menu.
+- **Beautiful mais leve:** as 90 estrelas (cada uma com a sua animação) viraram 3 camadas com só 2 animações; as luzes do fundo viram "figurinha" em cache; o fundo anima a 30 quadros (60 opcional); o relógio do jogo só acorda a cada 0,9 s quando está parado.
+- **Modo Completo mais leve:** novo **limite de quadros das animações** (Padrão 60 / 30 / 20) em **Ajustes → Desempenho** (vale também no Beautiful; entra na próxima abertura); o relógio do efeito de mouse para quando a janela está escondida ou em segundo plano; e nos modos Leve/Beautiful o céu da janela completa nem é criado (só quando você volta para o Completo).
+
 ## Novidades da versão 1.9.7 — Detalhes dos mods, sem VPN e build corrigido 🧩🔧
 
 - **Clique no mod para ver mais:** na aba Mods (interface completa e modo Beautiful), clicar no cartão de um mod, modpack, textura ou shader abre uma janela com a **descrição completa**, categorias, **loaders**, **versões do Minecraft**, ambiente (cliente/servidor), licença, datas, **galeria de fotos** e links (código-fonte, problemas, wiki, Discord). Dá para **instalar** ou **abrir no site** direto dali. Os botões 🌐 e Instalar do cartão continuam funcionando como antes. Os dados vêm do Modrinth/CurseForge na hora; sem internet, a janela mostra o que já veio na lista.

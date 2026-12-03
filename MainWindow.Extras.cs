@@ -15,6 +15,7 @@ namespace MoonlightLauncher;
 public partial class MainWindow
 {
     private SpaceBackground? _bg;
+    private bool _skyBuilt;    // o céu só é montado quando a janela completa vai aparecer (nos modos Leve/Beautiful ele nem é criado)
     private DispatcherTimer? _parallaxTimer;
     private DispatcherTimer? _memTimer;
     private double _px, _py;
@@ -42,11 +43,19 @@ public partial class MainWindow
         _bg = new SpaceBackground(StarCanvas, StarCanvasNear, SparkleCanvas,
             new[] { Blob1T, Blob2T, Blob3T }, MoonT, LogoT,
             new (Border, TranslateTransform)[] { (Shoot1, Shoot1T), (Shoot2, Shoot2T) });
-        _bg.Build(Perf.Light);
+        if (!_startLite && !_startBeauty)
+        {
+            _bg.Build(Perf.Light);
+            _skyBuilt = true;
+        }
 
         Perf.Changed += () => Dispatcher.Invoke(() =>
         {
-            _bg?.Build(Perf.Light);
+            if (_skyBuilt || IsVisible)
+            {
+                _bg?.Build(Perf.Light);
+                _skyBuilt = true;
+            }
             SyncSky();
             ApplyLightRendering();
             UpdatePerfTexts();
@@ -62,6 +71,15 @@ public partial class MainWindow
         // Janela em segundo plano (você está em outro programa): nada se mexe e nada é redesenhado.
         Activated += (_, _) => UpdateRenderState();
         Deactivated += (_, _) => UpdateRenderState();
+    }
+
+    // Monta o céu se ainda não foi montado (a janela completa vai aparecer pela primeira vez depois de um modo Leve/Beautiful).
+    private void EnsureSkyBuilt()
+    {
+        if (_skyBuilt || _bg == null) return;
+        _bg.Build(Perf.Light);
+        _skyBuilt = true;
+        SyncSky();
     }
 
     // Ajustes que só valem no modo leve: sem efeito de profundidade do mouse e imagens com qualidade simples.
@@ -110,6 +128,14 @@ public partial class MainWindow
 
         _renderPaused = !active;
         SyncSky();
+
+        // O relógio do efeito de mouse também descansa quando a janela está escondida/minimizada/em segundo plano.
+        if (_parallaxTimer != null)
+        {
+            if (_renderPaused || Perf.Light) _parallaxTimer.Stop();
+            else if (!_parallaxTimer.IsEnabled) _parallaxTimer.Start();
+        }
+
         SkinView.Paused = _renderPaused;
         SkinEditorView.Paused = _renderPaused;
         HomeSkinView.Paused = _renderPaused;
@@ -211,6 +237,10 @@ public partial class MainWindow
         foreach (var rb in PerfPanel.Children.OfType<RadioButton>())
             rb.IsChecked = (rb.Tag?.ToString() ?? "") == Perf.Setting;
 
+        var savedFps = _state.FpsCap is 20 or 30 ? _state.FpsCap : 0;
+        foreach (var rb in FpsPanel.Children.OfType<RadioButton>())
+            rb.IsChecked = (rb.Tag?.ToString() ?? "0") == savedFps.ToString();
+
         // Sub-abas de Ajustes: ligadas aqui (e não no XAML) para nada disparar durante a criação da janela.
         SettingsTabGeneral.Checked += SettingsTab_Checked;
         SettingsTabCustomize.Checked += SettingsTab_Checked;
@@ -266,6 +296,18 @@ public partial class MainWindow
             ExitBeautyMode(false);
             if (wasAlt) ShowFullWindow();
         }
+    }
+
+    // Limite de quadros das animações (vale na próxima abertura, porque o WPF só aceita definir isso uma vez por execução).
+    private void FpsCap_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!_settingsReady || sender is not RadioButton rb) return;
+
+        _ = int.TryParse(rb.Tag?.ToString(), out var v);
+        _state.FpsCap = v is 20 or 30 ? v : 0;
+        SaveState();
+        if (FpsInfo != null)
+            FpsInfo.Text = "Salvo. Feche e abra o launcher para o limite valer.";
     }
 
     private void UpdatePerfTexts()

@@ -8,6 +8,7 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Shapes;
 using System.Windows.Threading;
+using ShapePath = System.Windows.Shapes.Path;
 
 namespace MoonlightLauncher;
 
@@ -23,8 +24,8 @@ public sealed class BeautifulWindow : Window
     private readonly MainWindow _main;
 
     // ---------- Cores ----------
-    private const string Pink = "#F472B6";
-    private const string Violet = "#9B5CF0";
+    private static string Pink => BeautyTheme.Hi;
+    private static string Violet => BeautyTheme.A2;
     private const string TextC = "#F2F4FF";
     private const string MutedC = "#9AA0C8";
     private const string SoftC = "#C9CDE8";
@@ -35,12 +36,18 @@ public sealed class BeautifulWindow : Window
 
     // ---------- Fundo animado ----------
     private readonly Canvas _bg = new() { IsHitTestVisible = false };
-    private readonly List<(Ellipse Dot, double Nx, double Ny)> _stars = new();
+    private readonly List<(double X, double Y, double T, int L)> _starPts = new();
+    private ShapePath? _starFar;
+    private ShapePath? _starA;
+    private ShapePath? _starB;
+    private double _starW, _starH;
+    private bool _hasSky;       // o fundo escolhido tem céu (estrelas e luzes)
     private readonly List<(IAnimatable Target, DependencyProperty Prop, AnimationTimeline Anim)> _loops = new();
     private readonly Random _rng = new();
     private readonly DispatcherTimer _shootTimer;
     private Ellipse? _orbA;
     private Ellipse? _orbB;
+    private Ellipse? _orbC;
     private bool _fx = true;
 
     // ---------- Navegação ----------
@@ -83,7 +90,8 @@ public sealed class BeautifulWindow : Window
 
     // ---------- Início ----------
     private readonly TextBlock _homeGreeting = new();
-    private readonly TextBlock _homeChips = new();
+    private readonly TextBlock _homeLoader = new();
+    private readonly TextBlock _homeMc = new();
     private readonly TextBlock _statVersion = new();
     private readonly TextBlock _statInstalled = new();
     private readonly TextBlock _statMods = new();
@@ -129,9 +137,18 @@ public sealed class BeautifulWindow : Window
 
     internal bool Switching { get; set; }
 
-    public BeautifulWindow(MainWindow main)
+    private const int VisualTab = 4;
+    private readonly int _startTab;
+    private DispatcherTimer? _applyTimer;
+    private static double _visualOffset;   // onde a aba Visual estava rolada (continua no mesmo lugar depois de aplicar)
+    private TextBlock? _lookMsg;
+    private ScrollViewer? _visualScroll;
+
+    public BeautifulWindow(MainWindow main, int startTab = -1)
     {
         _main = main;
+        _startTab = startTab;
+        if (!BeautyTheme.Loaded) BeautyTheme.Load();
         _ptOn = main.BeautyPt;
         _fx = main.BeautyFx;
 
@@ -141,9 +158,9 @@ public sealed class BeautifulWindow : Window
         MinWidth = 1000;
         MinHeight = 640;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        Background = B("#060814");
+        Background = B(BeautyTheme.Look.Bg1);
         Foreground = B(TextC);
-        FontFamily = new FontFamily("Segoe UI Variable Display, Segoe UI");
+        FontFamily = new FontFamily(BeautyTheme.Look.Font);
         UseLayoutRounding = true;
         SnapsToDevicePixels = true;
 
@@ -154,7 +171,7 @@ public sealed class BeautifulWindow : Window
         root.Children.Add(BuildBackground());
 
         var layout = new Grid();
-        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(250) });
+        layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(BeautyTheme.Look.Sidebar == "compact" ? 96 : 250) });
         layout.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
 
         _sidebar = BuildSidebar();
@@ -164,6 +181,8 @@ public sealed class BeautifulWindow : Window
         _host.Margin = new Thickness(8, 22, 26, 22);
         Grid.SetColumn(_host, 1);
         layout.Children.Add(_host);
+        var zoom = BeautyTheme.Look.Zoom / 100.0;
+        if (Math.Abs(zoom - 1) > 0.001) layout.LayoutTransform = new ScaleTransform(zoom, zoom);
         root.Children.Add(layout);
         Content = root;
 
@@ -184,8 +203,8 @@ public sealed class BeautifulWindow : Window
             Tick();
             _timer.Start();
             SetFx(_fx);
-            Navigate(0);
-            PlayIntro();
+            Navigate(_startTab >= 0 && _startTab < _nav.Count ? _startTab : 0);
+            if (_startTab < 0) PlayIntro();
         };
         IsVisibleChanged += (_, _) => UpdateRunning();
         StateChanged += (_, _) => UpdateRunning();
@@ -194,6 +213,7 @@ public sealed class BeautifulWindow : Window
         {
             _timer.Stop();
             _shootTimer.Stop();
+            _applyTimer?.Stop();
             _trCts.Cancel();
             Translator.Flush();
             if (!Switching) _main.Close(); // fechar a janela bonita fecha o launcher
@@ -206,103 +226,181 @@ public sealed class BeautifulWindow : Window
 
     private UIElement BuildBackground()
     {
+        var look = BeautyTheme.Look;
+        var style = look.BgStyle;
         var g = new Grid { IsHitTestVisible = false };
+
+        // Base: degradê escuro (ou cor lisa).
         g.Children.Add(new Border
         {
-            Background = new LinearGradientBrush(new GradientStopCollection
-            {
-                new GradientStop(Color.FromRgb(0x0B, 0x0D, 0x24), 0),
-                new GradientStop(Color.FromRgb(0x07, 0x09, 0x1A), 0.55),
-                new GradientStop(Color.FromRgb(0x10, 0x08, 0x22), 1)
-            }, 60)
+            Background = style == "plain"
+                ? B(look.Bg1)
+                : new LinearGradientBrush(new GradientStopCollection
+                {
+                    new GradientStop(BeautyTheme.C(look.Bg0), 0),
+                    new GradientStop(BeautyTheme.C(look.Bg1), 0.55),
+                    new GradientStop(BeautyTheme.C(look.Bg2), 1)
+                }, 60)
         });
 
-        _orbA = Orb("#5B3FD0");
-        _orbB = Orb("#C2368E");
-        _bg.Children.Add(_orbA);
-        _bg.Children.Add(_orbB);
-        Canvas.SetLeft(_orbA, -180);
-        Canvas.SetTop(_orbA, -200);
-
-        var ta = new TranslateTransform();
-        var tb = new TranslateTransform();
-        _orbA.RenderTransform = ta;
-        _orbB.RenderTransform = tb;
-        Loop(ta, TranslateTransform.XProperty, 0, 90, 16);
-        Loop(ta, TranslateTransform.YProperty, 0, 60, 21);
-        Loop(tb, TranslateTransform.XProperty, 0, -80, 19);
-        Loop(tb, TranslateTransform.YProperty, 0, -50, 14);
-
-        for (var i = 0; i < 90; i++)
+        // Imagem do jogador, escurecida para o texto continuar legível.
+        if (style == "image")
         {
-            var size = 1 + _rng.NextDouble() * 1.9;
-            var dot = new Ellipse
+            var bmp = BeautyTheme.LoadBackgroundImage();
+            if (bmp != null)
             {
-                Width = size,
-                Height = size,
-                Fill = i % 9 == 0 ? B("#FBCFE8") : Brushes.White,
-                Opacity = 0.2 + _rng.NextDouble() * 0.6
-            };
-            _stars.Add((dot, _rng.NextDouble(), _rng.NextDouble()));
-            _bg.Children.Add(dot);
-            Loop(dot, OpacityProperty, 0.12, 0.95, 1.4 + _rng.NextDouble() * 3.2, _rng.NextDouble() * 3);
+                var pic = new Image { Source = bmp, Stretch = Stretch.UniformToFill };
+                RenderOptions.SetBitmapScalingMode(pic, BitmapScalingMode.HighQuality);
+                g.Children.Add(pic);
+                var dim = (byte)Math.Clamp(look.BgDim * 255 / 100, 0, 230);
+                g.Children.Add(new Border { Background = new SolidColorBrush(Color.FromArgb(dim, 4, 5, 14)) });
+            }
+        }
+
+        _hasSky = style is "stars" or "aurora" or "gradient";
+        if (_hasSky)
+        {
+            var big = style == "aurora";
+            var size = big ? 860.0 : style == "gradient" ? 700.0 : 620.0;
+            var op = big ? 0.5 : style == "gradient" ? 0.3 : 0.34;
+
+            _orbA = Orb(look.OrbA, size, op);
+            _orbB = Orb(look.OrbB, size, op);
+            _bg.Children.Add(_orbA);
+            _bg.Children.Add(_orbB);
+            Canvas.SetLeft(_orbA, -size * 0.29);
+            Canvas.SetTop(_orbA, -size * 0.32);
+
+            var ta = new TranslateTransform();
+            var tb = new TranslateTransform();
+            _orbA.RenderTransform = ta;
+            _orbB.RenderTransform = tb;
+            Loop(ta, TranslateTransform.XProperty, 0, 90, 16);
+            Loop(ta, TranslateTransform.YProperty, 0, 60, 21);
+            Loop(tb, TranslateTransform.XProperty, 0, -80, 19);
+            Loop(tb, TranslateTransform.YProperty, 0, -50, 14);
+
+            if (big)
+            {
+                _orbC = Orb(BeautyTheme.Mix(look.OrbA, look.OrbB, 0.5), size * 0.8, 0.4);
+                var tc = new TranslateTransform();
+                _orbC.RenderTransform = tc;
+                _bg.Children.Add(_orbC);
+                Loop(tc, TranslateTransform.XProperty, -120, 140, 23);
+                Loop(tc, TranslateTransform.YProperty, -60, 80, 17);
+            }
+
+            if (style == "stars") BuildStarLayers();
         }
 
         _bg.SizeChanged += (_, _) => PlaceStars();
         g.Children.Add(_bg);
 
         // Véu que escurece as bordas, só para o texto ficar sempre legível.
-        g.Children.Add(new Border
+        if (look.Vignette)
         {
-            Background = new RadialGradientBrush(Color.FromArgb(0x00, 0, 0, 0), Color.FromArgb(0x70, 0, 0, 0))
+            g.Children.Add(new Border
             {
-                Center = new Point(0.5, 0.45),
-                RadiusX = 0.85,
-                RadiusY = 0.85
-            }
-        });
+                Background = new RadialGradientBrush(Color.FromArgb(0x00, 0, 0, 0), Color.FromArgb(0x70, 0, 0, 0))
+                {
+                    Center = new Point(0.5, 0.45),
+                    RadiusX = 0.85,
+                    RadiusY = 0.85
+                }
+            });
+        }
         return g;
     }
 
-    private static Ellipse Orb(string hex)
+    private static Ellipse Orb(string hex, double size, double opacity)
     {
-        var c = (Color)ColorConverter.ConvertFromString(hex);
+        var c = BeautyTheme.C(hex);
         return new Ellipse
         {
-            Width = 620,
-            Height = 620,
-            Opacity = 0.34,
-            Fill = new RadialGradientBrush(c, Color.FromArgb(0, c.R, c.G, c.B))
+            Width = size,
+            Height = size,
+            Opacity = opacity,
+            Fill = new RadialGradientBrush(c, Color.FromArgb(0, c.R, c.G, c.B)),
+            CacheMode = new BitmapCache() // a luz vira "figurinha": mexer só desliza a imagem pronta
         };
+    }
+
+    // Estrelas em 3 camadas (uma forma só cada): só 2 animações no total, em vez de uma por estrela.
+    private void BuildStarLayers()
+    {
+        _starPts.Clear();
+        var rnd = new Random(11);
+        var total = Math.Clamp(BeautyTheme.Look.Stars, 0, 300);
+        for (var i = 0; i < total; i++)
+        {
+            var roll = rnd.Next(10);
+            _starPts.Add((rnd.NextDouble(), rnd.NextDouble(), rnd.NextDouble(), roll < 5 ? 0 : roll < 8 ? 1 : 2));
+        }
+        if (total == 0) return;
+
+        var tint = BeautyTheme.Mix(BeautyTheme.A1, "#FFFFFF", 0.75);
+        _starFar = new ShapePath { Fill = Brushes.White, Opacity = 0.45, IsHitTestVisible = false };
+        _starA = new ShapePath { Fill = B(tint), Opacity = 0.9, IsHitTestVisible = false };
+        _starB = new ShapePath { Fill = Brushes.White, Opacity = 0.9, IsHitTestVisible = false };
+        _bg.Children.Add(_starFar);
+        _bg.Children.Add(_starA);
+        _bg.Children.Add(_starB);
+        Loop(_starA, OpacityProperty, 0.25, 0.95, 2.8);
+        Loop(_starB, OpacityProperty, 0.35, 1.0, 4.1, 1.1);
+    }
+
+    private Geometry StarGeometry(int layer, double w, double h)
+    {
+        var group = new GeometryGroup { FillRule = FillRule.Nonzero };
+        foreach (var p in _starPts)
+        {
+            if (p.L != layer) continue;
+            var r = layer == 0 ? 0.5 + p.T * 0.7 : layer == 1 ? 0.8 + p.T * 0.7 : 1.1 + p.T * 0.9;
+            group.Children.Add(new EllipseGeometry(new Point(p.X * w, p.Y * h), r, r));
+        }
+        group.Freeze();
+        return group;
     }
 
     private void PlaceStars()
     {
         var w = _bg.ActualWidth;
         var h = _bg.ActualHeight;
-        foreach (var (dot, nx, ny) in _stars)
-        {
-            Canvas.SetLeft(dot, nx * w);
-            Canvas.SetTop(dot, ny * h);
-        }
+        if (w < 50 || h < 50) return;
+
         if (_orbB != null)
         {
-            Canvas.SetLeft(_orbB, w - 420);
-            Canvas.SetTop(_orbB, h - 380);
+            Canvas.SetLeft(_orbB, w - _orbB.Width * 0.68);
+            Canvas.SetTop(_orbB, h - _orbB.Width * 0.61);
         }
+        if (_orbC != null)
+        {
+            Canvas.SetLeft(_orbC, w * 0.5 - _orbC.Width / 2);
+            Canvas.SetTop(_orbC, h * 0.5 - _orbC.Width / 2);
+        }
+
+        if (_starFar == null || _starA == null || _starB == null) return;
+        if (Math.Abs(w - _starW) < 24 && Math.Abs(h - _starH) < 24) return; // quase do mesmo tamanho: não refaz
+        _starW = w;
+        _starH = h;
+        _starFar.Data = StarGeometry(0, w, h);
+        _starA.Data = StarGeometry(1, w, h);
+        _starB.Data = StarGeometry(2, w, h);
     }
 
     // Anima uma propriedade em vai-e-volta para sempre; guarda a animação para poder pausar (janela escondida/minimizada).
     private void Loop(IAnimatable target, DependencyProperty prop, double from, double to, double seconds,
         double delay = 0, bool reverse = true)
     {
-        var a = new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds))
+        var speed = Math.Max(0.25, BeautyTheme.Look.Speed);
+        var a = new DoubleAnimation(from, to, TimeSpan.FromSeconds(seconds / speed))
         {
             AutoReverse = reverse,
             RepeatBehavior = RepeatBehavior.Forever,
             BeginTime = TimeSpan.FromSeconds(delay)
         };
         if (reverse) a.EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut };
+        if (!BeautyTheme.Look.Smooth) Timeline.SetDesiredFrameRate(a, 30); // fundo a 30 quadros: metade do trabalho
         _loops.Add((target, prop, a));
         if (_fx) target.BeginAnimation(prop, a);
     }
@@ -321,7 +419,7 @@ public sealed class BeautifulWindow : Window
     private void UpdateRunning()
     {
         var running = IsVisible && WindowState != WindowState.Minimized;
-        if (running && _fx) _shootTimer.Start(); else _shootTimer.Stop();
+        if (running && _fx && _hasSky && BeautyTheme.Look.Shooting) _shootTimer.Start(); else _shootTimer.Stop();
         if (running) _timer.Start(); else _timer.Stop();
 
         foreach (var (target, prop, anim) in _loops)
@@ -330,8 +428,9 @@ public sealed class BeautifulWindow : Window
 
     private void ShootingStar()
     {
-        if (!_fx || _bg.ActualWidth < 300) return;
+        if (!_fx || !_hasSky || _bg.ActualWidth < 300) return;
 
+        var tint = BeautyTheme.C(BeautyTheme.Sub);
         var star = new Rectangle
         {
             Width = 130,
@@ -339,7 +438,7 @@ public sealed class BeautifulWindow : Window
             RadiusX = 1,
             RadiusY = 1,
             Opacity = 0,
-            Fill = new LinearGradientBrush(Color.FromArgb(0, 255, 255, 255), Color.FromArgb(0xE6, 0xFF, 0xE4, 0xF6), 0)
+            Fill = new LinearGradientBrush(Color.FromArgb(0, 255, 255, 255), Color.FromArgb(0xE6, tint.R, tint.G, tint.B), 0)
         };
         var move = new TranslateTransform();
         var tilt = new RotateTransform(28);
@@ -369,7 +468,7 @@ public sealed class BeautifulWindow : Window
         "<Setter Property='Foreground' Value='#C9CDE8'/><Setter Property='Cursor' Value='Hand'/>" +
         "<Setter Property='Focusable' Value='False'/>" +
         "<Setter Property='Template'><Setter.Value><ControlTemplate TargetType='Button'>" +
-        "<Border x:Name='Bd' Background='Transparent' CornerRadius='12'>" +
+        "<Border x:Name='Bd' Background='Transparent' CornerRadius='@CR'>" +
         "<ContentPresenter HorizontalAlignment='@HA' VerticalAlignment='Center' Margin='{TemplateBinding Padding}'/></Border>" +
         "<ControlTemplate.Triggers>" +
         "<Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Bd' Property='Background' Value='#18FFFFFF'/></Trigger>" +
@@ -377,7 +476,8 @@ public sealed class BeautifulWindow : Window
         "<Trigger Property='IsEnabled' Value='False'><Setter Property='Opacity' Value='0.5'/></Trigger>" +
         "</ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>";
 
-    private static Style NavStyle(string align) => LiteWindow.ParseStyle(NavBtnXaml, ("@HA", align));
+    private static Style NavStyle(string align) =>
+        BeautyTheme.Cached("nav" + align, () => LiteWindow.ParseStyle(NavBtnXaml, ("@HA", align), ("@CR", BeautyTheme.RStr(12))));
 
     private static TextBlock Txt(string text, double size, string color, FontWeight? weight = null, bool wrap = false) => new()
     {
@@ -390,11 +490,11 @@ public sealed class BeautifulWindow : Window
 
     private static Border Card(UIElement child, double pad = 20, double radius = 18) => new()
     {
-        CornerRadius = new CornerRadius(radius),
+        CornerRadius = new CornerRadius(BeautyTheme.R(radius)),
         Padding = new Thickness(pad),
         BorderThickness = new Thickness(1),
-        Background = new LinearGradientBrush(Color.FromArgb(0xC8, 0x1B, 0x1D, 0x3C), Color.FromArgb(0xB4, 0x11, 0x13, 0x29), 90),
-        BorderBrush = new LinearGradientBrush(Color.FromArgb(0x5A, 0xF4, 0x9A, 0xD0), Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF), 90),
+        Background = BeautyTheme.CardBg,
+        BorderBrush = BeautyTheme.CardBorder,
         Child = child
     };
 
@@ -415,7 +515,7 @@ public sealed class BeautifulWindow : Window
         {
             Text = sub,
             FontSize = 13,
-            Foreground = B("#E58FC3"),
+            Foreground = B(BeautyTheme.Sub),
             Margin = new Thickness(2, 2, 0, 0),
             TextWrapping = TextWrapping.Wrap
         });
@@ -424,8 +524,8 @@ public sealed class BeautifulWindow : Window
 
     private void StyleCombo(ComboBox box, string tip)
     {
-        box.Style = LiteWindow.ParseStyle(LiteWindow.ComboXaml);
-        box.ItemContainerStyle = LiteWindow.ParseStyle(LiteWindow.ComboItemXaml);
+        box.Style = BeautyTheme.ComboStyle();
+        box.ItemContainerStyle = BeautyTheme.ComboItemStyle();
         box.Height = 40;
         box.FontSize = 14;
         box.ToolTip = tip;
@@ -469,7 +569,7 @@ public sealed class BeautifulWindow : Window
             Child = g
         };
         if (!double.IsNaN(width)) border.Width = width;
-        box.GotKeyboardFocus += (_, _) => border.BorderBrush = B("#AAF472B6");
+        box.GotKeyboardFocus += (_, _) => border.BorderBrush = B("#AA" + BeautyTheme.Hi.TrimStart('#'));
         box.LostKeyboardFocus += (_, _) => border.BorderBrush = B("#38FFFFFF");
         tb = box;
         return border;
@@ -490,8 +590,8 @@ public sealed class BeautifulWindow : Window
             Width = cellWidth - 6,
             Margin = new Thickness(3),
             HorizontalAlignment = HorizontalAlignment.Left,
-            CornerRadius = new CornerRadius(9),
-            Background = new LinearGradientBrush(Color.FromRgb(0xF0, 0x60, 0x9E), Color.FromRgb(0x9B, 0x5C, 0xF0), 0),
+            CornerRadius = new CornerRadius(BeautyTheme.R(9)),
+            Background = BeautyTheme.Grad,
             RenderTransform = tt
         };
         var panel = new StackPanel { Orientation = Orientation.Horizontal };
@@ -531,7 +631,7 @@ public sealed class BeautifulWindow : Window
 
         seg.Root = new Border
         {
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(BeautyTheme.R(12)),
             Background = B("#22FFFFFF"),
             BorderBrush = B("#33FFFFFF"),
             BorderThickness = new Thickness(1),
@@ -591,6 +691,7 @@ public sealed class BeautifulWindow : Window
 
     private Border BuildSidebar()
     {
+        var compact = BeautyTheme.Look.Sidebar == "compact";
         var stack = new Grid();
         stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -598,11 +699,16 @@ public sealed class BeautifulWindow : Window
         stack.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         // Marca
-        var brand = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 0, 26) };
+        var brand = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Margin = compact ? new Thickness(0, 0, 0, 26) : new Thickness(6, 0, 0, 26),
+            HorizontalAlignment = compact ? HorizontalAlignment.Center : HorizontalAlignment.Left
+        };
         var logo = LiteWindow.LoadImage("pack://application:,,,/Assets/logo.png", 96);
         if (logo != null)
         {
-            var img = new Image { Source = logo, Width = 44, Height = 44, Margin = new Thickness(0, 0, 12, 0) };
+            var img = new Image { Source = logo, Width = 44, Height = 44, Margin = compact ? new Thickness(0) : new Thickness(0, 0, 12, 0) };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             brand.Children.Add(img);
         }
@@ -616,7 +722,7 @@ public sealed class BeautifulWindow : Window
             Foreground = B(Pink),
             Margin = new Thickness(1, 1, 0, 0)
         });
-        brand.Children.Add(names);
+        if (!compact) brand.Children.Add(names);
         stack.Children.Add(brand);
 
         // Abas
@@ -624,16 +730,17 @@ public sealed class BeautifulWindow : Window
         _nav.Add(new NavItem { Title = "Jogar", Glyph = "\uE768", Build = BuildPlay, OnShow = RefreshPlayInfo });
         _nav.Add(new NavItem { Title = "Versões", Glyph = "\uE8F1", Build = BuildVersions, OnShow = RefreshVersionsPage });
         _nav.Add(new NavItem { Title = "Mods", Glyph = "\uE74C", Build = BuildMods, OnShow = OnModsShown });
+        _nav.Add(new NavItem { Title = "Visual", Glyph = "\uE790", Build = BuildVisual });
         _nav.Add(new NavItem { Title = "Ajustes", Glyph = "\uE713", Build = BuildSettings });
 
         var navGrid = new Grid();
         var pill = new Grid { Height = 46, VerticalAlignment = VerticalAlignment.Top, RenderTransform = _pillT };
         pill.Children.Add(new Border
         {
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(BeautyTheme.R(12)),
             BorderThickness = new Thickness(1),
-            BorderBrush = B("#55F9A8D4"),
-            Background = new LinearGradientBrush(Color.FromArgb(0x55, 0xF0, 0x60, 0x9E), Color.FromArgb(0x40, 0x9B, 0x5C, 0xF0), 0)
+            BorderBrush = BeautyTheme.PillBorder,
+            Background = BeautyTheme.PillBg
         });
         pill.Children.Add(new Border
         {
@@ -647,7 +754,7 @@ public sealed class BeautifulWindow : Window
         navGrid.Children.Add(pill);
 
         var list = new StackPanel();
-        var style = NavStyle("Left");
+        var style = NavStyle(compact ? "Center" : "Left");
         for (var i = 0; i < _nav.Count; i++)
         {
             var idx = i;
@@ -658,6 +765,7 @@ public sealed class BeautifulWindow : Window
                 FontFamily = Mdl,
                 FontSize = 17,
                 Width = 26,
+                TextAlignment = TextAlignment.Center,
                 Foreground = B(MutedC),
                 VerticalAlignment = VerticalAlignment.Center
             };
@@ -667,12 +775,13 @@ public sealed class BeautifulWindow : Window
             row.Children.Add(it.Icon);
             row.Children.Add(it.Label);
             it.Label.Margin = new Thickness(8, 0, 0, 0);
+            if (compact) it.Label.Visibility = Visibility.Collapsed;
 
             it.Btn = new Button
             {
                 Height = 46,
                 Margin = new Thickness(0, 0, 0, NavPitch - 46),
-                Padding = new Thickness(18, 0, 0, 0),
+                Padding = compact ? new Thickness(0) : new Thickness(18, 0, 0, 0),
                 Style = style,
                 Content = row,
                 ToolTip = it.Title + "  (Ctrl+" + (i + 1) + ")"
@@ -695,9 +804,9 @@ public sealed class BeautifulWindow : Window
             Width = 38,
             Height = 38,
             CornerRadius = new CornerRadius(19),
-            Background = new LinearGradientBrush(Color.FromRgb(0xF0, 0x60, 0x9E), Color.FromRgb(0x9B, 0x5C, 0xF0), 45),
+            Background = BeautyTheme.GradDiag,
             Child = _chipInitial,
-            Margin = new Thickness(0, 0, 10, 0)
+            Margin = compact ? new Thickness(0) : new Thickness(0, 0, 10, 0)
         };
         _chipName.FontSize = 13.5;
         _chipName.FontWeight = FontWeights.SemiBold;
@@ -711,13 +820,13 @@ public sealed class BeautifulWindow : Window
         who.Children.Add(_chipType);
         var chipRow = new StackPanel { Orientation = Orientation.Horizontal };
         chipRow.Children.Add(avatar);
-        chipRow.Children.Add(who);
+        if (!compact) chipRow.Children.Add(who);
 
         var chip = new Button
         {
             Height = 58,
-            Padding = new Thickness(12, 0, 8, 0),
-            Style = NavStyle("Left"),
+            Padding = compact ? new Thickness(0) : new Thickness(12, 0, 8, 0),
+            Style = NavStyle(compact ? "Center" : "Left"),
             Content = chipRow,
             ToolTip = "Trocar ou adicionar conta"
         };
@@ -725,9 +834,9 @@ public sealed class BeautifulWindow : Window
 
         var bottom = new StackPanel();
         bottom.Children.Add(chip);
-        bottom.Children.Add(new TextBlock
+        if (!compact) bottom.Children.Add(new TextBlock
         {
-            Text = "v" + Updater.CurrentText + "  ·  modo Beautiful",
+            Text = Updater.CurrentText + "  ·  modo Beautiful",
             FontSize = 10.5,
             Foreground = B("#6E749B"),
             Margin = new Thickness(14, 8, 0, 0)
@@ -738,11 +847,11 @@ public sealed class BeautifulWindow : Window
         return new Border
         {
             Margin = new Thickness(18, 18, 8, 18),
-            Padding = new Thickness(14, 22, 14, 14),
-            CornerRadius = new CornerRadius(22),
+            Padding = compact ? new Thickness(10, 22, 10, 14) : new Thickness(14, 22, 14, 14),
+            CornerRadius = new CornerRadius(BeautyTheme.R(22)),
             BorderThickness = new Thickness(1),
-            Background = new LinearGradientBrush(Color.FromArgb(0xD2, 0x16, 0x18, 0x34), Color.FromArgb(0xC8, 0x0D, 0x0F, 0x24), 90),
-            BorderBrush = new LinearGradientBrush(Color.FromArgb(0x60, 0xF4, 0x9A, 0xD0), Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF), 90),
+            Background = BeautyTheme.PanelBg,
+            BorderBrush = BeautyTheme.PanelBorder,
             Child = stack
         };
     }
@@ -818,6 +927,12 @@ public sealed class BeautifulWindow : Window
         {
             sv.ScrollToTop();
             if (sv.Content is Panel p) RevealChildren(p);
+            if (index == VisualTab && _startTab == VisualTab && _visualOffset > 1)
+            {
+                var off = _visualOffset;
+                _visualOffset = 0;
+                Dispatcher.BeginInvoke(() => sv.ScrollToVerticalOffset(off), DispatcherPriority.Loaded);
+            }
         }
         else if (page is Panel pp) RevealChildren(pp);
     }
@@ -849,7 +964,9 @@ public sealed class BeautifulWindow : Window
     private static readonly string[] Tips =
     {
         "Dica: na aba Mods dá para ligar as legendas em português sem mudar o nome de nenhum mod.",
-        "Dica: use Ctrl+1 a Ctrl+5 para pular entre as abas.",
+        "Dica: use Ctrl+1 a Ctrl+6 para pular entre as abas.",
+        "Dica: na aba Visual dá para trocar cores, fundo, letras e até usar uma imagem sua.",
+        "Dica: copie o código do seu tema na aba Visual e mande para um amigo.",
         "Dica: versões marcadas com ✔ já estão baixadas e abrem na hora.",
         "Dica: dê no máximo metade da sua RAM ao jogo. Dar tudo costuma causar travadas.",
         "Dica: Fabric é leve e ótimo para mods de desempenho; Forge tem mais mods clássicos.",
@@ -875,13 +992,13 @@ public sealed class BeautifulWindow : Window
         {
             Text = "Pronto para mais uma aventura sob a luz da lua?",
             FontSize = 15,
-            Foreground = B("#E58FC3"),
+            Foreground = B(BeautyTheme.Sub),
             Margin = new Thickness(2, 6, 0, 16)
         });
-        _homeChips.FontSize = 13;
-        _homeChips.Foreground = B(SoftC);
-        left.Children.Add(Card(_homeChips, 12, 12));
-        ((Border)left.Children[left.Children.Count - 1]).HorizontalAlignment = HorizontalAlignment.Left;
+        var pills = new StackPanel { Orientation = Orientation.Horizontal };
+        pills.Children.Add(Pill(_homeLoader, true));
+        pills.Children.Add(Pill(_homeMc, false));
+        left.Children.Add(pills);
 
         var play = new Button
         {
@@ -890,7 +1007,7 @@ public sealed class BeautifulWindow : Window
             Height = 56,
             FontSize = 18,
             FontWeight = FontWeights.Bold,
-            Style = LiteWindow.AccentButton("16", "26")
+            Style = BeautyTheme.AccentButton("16", "26")
         };
         play.Click += (_, _) => DoPlay();
         _playButtons.Add(play);
@@ -916,6 +1033,18 @@ public sealed class BeautifulWindow : Window
         // Lua flutuante com anéis pulsando
         var moon = new Grid { Width = 280, Height = 280, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
         Grid.SetColumn(moon, 1);
+        var ga = BeautyTheme.C(BeautyTheme.A1);
+        var gb = BeautyTheme.C(BeautyTheme.A2);
+        var glow = new Ellipse
+        {
+            Width = 280,
+            Height = 280,
+            Opacity = 0.5,
+            IsHitTestVisible = false,
+            Fill = new RadialGradientBrush(Color.FromArgb(0x88, ga.R, ga.G, ga.B), Color.FromArgb(0, gb.R, gb.G, gb.B))
+        };
+        Loop(glow, OpacityProperty, 0.3, 0.75, 3.6);
+        moon.Children.Add(glow);
         for (var i = 0; i < 2; i++)
         {
             var ring = new Ellipse
@@ -955,12 +1084,60 @@ public sealed class BeautifulWindow : Window
         stats.Children.Add(StatCard("\uE950", "Memória do jogo", _statRam));
         stack.Children.Add(stats);
 
+        // Atalhos rápidos
+        var quick = new WrapPanel();
+        Button Quick(string text, Action act)
+        {
+            var b = new Button { Content = text, Height = 38, Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(0, 0, 10, 0), Style = BeautyTheme.GlassButton("11") };
+            b.Click += (_, _) => act();
+            return b;
+        }
+        quick.Children.Add(Quick("🧩  Procurar mods", () => Navigate(3)));
+        quick.Children.Add(Quick("🎨  Personalizar o visual", () => Navigate(VisualTab)));
+        quick.Children.Add(Quick("📁  Pasta do jogo", () => _main.LiteOpenFolder("")));
+        quick.Children.Add(Quick("🌠  Estrela cadente", ShootingStar));
+        var quickCard = Card(quick, 14, 14);
+        quickCard.Margin = new Thickness(0, 14, 0, 0);
+        stack.Children.Add(quickCard);
+
         // Dica
-        var tip = Card(Txt(Tips[_rng.Next(Tips.Length)], 13.5, SoftC, null, true), 16, 14);
+        var tipRow = new Grid();
+        tipRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        tipRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+        tipRow.Children.Add(new Border
+        {
+            Width = 4,
+            Height = 24,
+            CornerRadius = new CornerRadius(2),
+            Background = BeautyTheme.GradVert,
+            Margin = new Thickness(0, 0, 14, 0),
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        var tipText = Txt(Tips[_rng.Next(Tips.Length)], 13.5, SoftC, null, true);
+        Grid.SetColumn(tipText, 1);
+        tipRow.Children.Add(tipText);
+        var tip = Card(tipRow, 16, 14);
         tip.Margin = new Thickness(0, 14, 0, 0);
         stack.Children.Add(tip);
 
         return Scroll(stack);
+    }
+
+    private static Border Pill(TextBlock t, bool accent)
+    {
+        t.FontSize = 13;
+        t.FontWeight = FontWeights.SemiBold;
+        t.Foreground = B(accent ? "#FFFFFF" : SoftC);
+        return new Border
+        {
+            Child = t,
+            Padding = new Thickness(14, 7, 14, 7),
+            Margin = new Thickness(0, 0, 8, 0),
+            CornerRadius = new CornerRadius(BeautyTheme.R(20)),
+            BorderThickness = new Thickness(1),
+            BorderBrush = accent ? BeautyTheme.PillBorder : B("#33FFFFFF"),
+            Background = accent ? BeautyTheme.PillBg : B("#1CFFFFFF")
+        };
     }
 
     private static UIElement StatCard(string glyph, string label, TextBlock value)
@@ -971,7 +1148,24 @@ public sealed class BeautifulWindow : Window
         value.TextTrimming = TextTrimming.CharacterEllipsis;
 
         var s = new StackPanel();
-        s.Children.Add(new TextBlock { Text = glyph, FontFamily = Mdl, FontSize = 20, Foreground = B(Pink), Margin = new Thickness(0, 0, 0, 8) });
+        s.Children.Add(new Border
+        {
+            Width = 36,
+            Height = 36,
+            CornerRadius = new CornerRadius(BeautyTheme.R(11)),
+            Background = BeautyTheme.PillBg,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            Margin = new Thickness(0, 0, 0, 10),
+            Child = new TextBlock
+            {
+                Text = glyph,
+                FontFamily = Mdl,
+                FontSize = 18,
+                Foreground = Brushes.White,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center
+            }
+        });
         s.Children.Add(value);
         s.Children.Add(Txt(label, 11.5, MutedC));
         var card = Card(s, 16, 16);
@@ -988,7 +1182,8 @@ public sealed class BeautifulWindow : Window
         _homeGreeting.Text = acc == null ? hi + "! 🌙" : $"{hi}, {acc.Name}! 🌙";
 
         var ver = _main.LiteSelectedVersion ?? "—";
-        _homeChips.Text = $"{MainWindow.LiteLoaderTitle(_main.LiteLoader)}   ·   Minecraft {ver}";
+        _homeLoader.Text = MainWindow.LiteLoaderTitle(_main.LiteLoader);
+        _homeMc.Text = "Minecraft " + ver;
         _statVersion.Text = ver;
         _statInstalled.Text = _main.BeautyInstalledCount.ToString();
         _statMods.Text = _main.BeautyModsCount().ToString();
@@ -1003,7 +1198,7 @@ public sealed class BeautifulWindow : Window
     {
         var bar = new ProgressBar
         {
-            Style = LiteWindow.ParseStyle(LiteWindow.BarXaml),
+            Style = BeautyTheme.BarStyle(),
             Height = 5,
             Visibility = Visibility.Hidden
         };
@@ -1080,7 +1275,7 @@ public sealed class BeautifulWindow : Window
         row.Children.Add(verCol);
         form.Children.Add(row);
 
-        var check = LiteWindow.ParseStyle(LiteWindow.CheckXaml);
+        var check = BeautyTheme.CheckStyle();
         _onlyInstalled.Style = check;
         _onlyInstalled.Content = "Só versões baixadas";
         _onlyInstalled.Margin = new Thickness(1, 16, 0, 0);
@@ -1102,6 +1297,7 @@ public sealed class BeautifulWindow : Window
             Value = Math.Clamp(_main.LiteRam, 1024, Math.Max(2048, _main.LiteMaxRam)),
             Foreground = B(Pink)
         };
+        _ramSlider.Style = BeautyTheme.SliderStyle();
         _ramSlider.ValueChanged += (_, e) =>
         {
             _ramLabel.Text = $"{(int)e.NewValue} MB";
@@ -1120,7 +1316,7 @@ public sealed class BeautifulWindow : Window
             FontSize = 18,
             FontWeight = FontWeights.Bold,
             Margin = new Thickness(0, 22, 0, 0),
-            Style = LiteWindow.AccentButton("16", "24")
+            Style = BeautyTheme.AccentButton("16", "24")
         };
         play.Click += (_, _) => DoPlay();
         _playButtons.Add(play);
@@ -1207,6 +1403,10 @@ public sealed class BeautifulWindow : Window
     private void Tick()
     {
         var busy = _main.LiteBusy;
+
+        // Parado, o relógio quase não acorda; baixando/abrindo o jogo, acompanha de perto.
+        var wanted = TimeSpan.FromMilliseconds(busy ? 250 : 900);
+        if (_timer.Interval != wanted) _timer.Interval = wanted;
 
         var text = _main.LiteStatus;
         if (text != _lastStatus)
@@ -1376,7 +1576,7 @@ public sealed class BeautifulWindow : Window
             {
                 Width = 150,
                 Height = 84,
-                CornerRadius = new CornerRadius(16),
+                CornerRadius = new CornerRadius(BeautyTheme.R(16)),
                 BorderThickness = new Thickness(1.5),
                 Padding = new Thickness(16, 0, 10, 0),
                 Cursor = Cursors.Hand,
@@ -1404,9 +1604,7 @@ public sealed class BeautifulWindow : Window
         {
             var on = v == sel;
             card.BorderBrush = on ? B(Pink) : B("#33FFFFFF");
-            card.Background = on
-                ? new LinearGradientBrush(Color.FromArgb(0x66, 0xF0, 0x60, 0x9E), Color.FromArgb(0x50, 0x9B, 0x5C, 0xF0), 45)
-                : new LinearGradientBrush(Color.FromArgb(0xC8, 0x1B, 0x1D, 0x3C), Color.FromArgb(0xB4, 0x11, 0x13, 0x29), 90);
+            card.Background = on ? BeautyTheme.SelBg : BeautyTheme.CardBg;
         }
     }
 
@@ -1496,7 +1694,7 @@ public sealed class BeautifulWindow : Window
             Height = 38,
             FontWeight = FontWeights.SemiBold,
             Margin = new Thickness(0, 0, 0, 6),
-            Style = LiteWindow.AccentButton("11", "14")
+            Style = BeautyTheme.AccentButton("11", "14")
         };
         go.Click += (_, _) => { _modsPage = 0; _ = SearchModsAsync(); };
         row2.Children.Add(go);
@@ -1519,8 +1717,8 @@ public sealed class BeautifulWindow : Window
         foot.Children.Add(_modsStatus);
 
         var pager = new StackPanel { Orientation = Orientation.Horizontal };
-        _modsPrev = new Button { Content = "‹", Width = 38, Height = 34, FontSize = 18, Style = LiteWindow.GlassButton("10") };
-        _modsNext = new Button { Content = "›", Width = 38, Height = 34, FontSize = 18, Style = LiteWindow.GlassButton("10") };
+        _modsPrev = new Button { Content = "‹", Width = 38, Height = 34, FontSize = 18, Style = BeautyTheme.GlassButton("10") };
+        _modsNext = new Button { Content = "›", Width = 38, Height = 34, FontSize = 18, Style = BeautyTheme.GlassButton("10") };
         _modsPrev.Click += (_, _) => { if (_modsPage > 0) { _modsPage--; _ = SearchModsAsync(); } };
         _modsNext.Click += (_, _) => { _modsPage++; _ = SearchModsAsync(); };
         _modsPageText = Txt("", 12.5, SoftC);
@@ -1717,7 +1915,7 @@ public sealed class BeautifulWindow : Window
             Padding = new Thickness(14, 0, 14, 0),
             FontSize = 12.5,
             FontWeight = FontWeights.SemiBold,
-            Style = LiteWindow.AccentButton("10", "10"),
+            Style = BeautyTheme.AccentButton("10", "10"),
             HorizontalAlignment = HorizontalAlignment.Right
         };
         action.Click += async (_, _) =>
@@ -1873,7 +2071,7 @@ public sealed class BeautifulWindow : Window
         stack.Children.Add(Card(modeBox, 22, 18));
 
         // Efeitos e legendas
-        var check = LiteWindow.ParseStyle(LiteWindow.CheckXaml);
+        var check = BeautyTheme.CheckStyle();
         var fxBox = new StackPanel();
         fxBox.Children.Add(Txt("Efeitos e idioma", 17, "#FFFFFF", FontWeights.Bold));
         var fx = new CheckBox { Style = check, Content = "Estrelas, brilhos e estrelas cadentes no fundo", IsChecked = _fx, Margin = new Thickness(1, 14, 0, 0) };
@@ -1904,7 +2102,7 @@ public sealed class BeautifulWindow : Window
         var row = new WrapPanel();
         Button Tool(string text, Action act)
         {
-            var b = new Button { Content = text, Height = 38, Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(0, 0, 10, 10), Style = LiteWindow.GlassButton("11") };
+            var b = new Button { Content = text, Height = 38, Padding = new Thickness(16, 0, 16, 0), Margin = new Thickness(0, 0, 10, 10), Style = BeautyTheme.GlassButton("11") };
             b.Click += (_, _) => act();
             return b;
         }
@@ -1923,7 +2121,447 @@ public sealed class BeautifulWindow : Window
         toolCard.Margin = new Thickness(0, 14, 0, 0);
         stack.Children.Add(toolCard);
 
+        // Desempenho
+        var perf = new StackPanel();
+        perf.Children.Add(Txt("Desempenho", 17, "#FFFFFF", FontWeights.Bold));
+        var perfHint = Txt("Limite de quadros das animações (vale também nos outros modos). Menos quadros gasta menos processador, placa de vídeo e bateria. Vale na próxima vez que o launcher abrir.", 12.5, MutedC, null, true);
+        perfHint.Margin = new Thickness(0, 4, 0, 12);
+        perf.Children.Add(perfHint);
+        var caps = new[] { 0, 30, 20 };
+        var capIdx = Math.Max(0, Array.IndexOf(caps, _main.BeautyFpsCap));
+        var capNote = Txt("", 12, MutedC);
+        capNote.Margin = new Thickness(2, 10, 0, 0);
+        var capSeg = Segmented(new[] { "⚡ Padrão (60)", "🍃 30 quadros", "🔋 20 quadros" }, capIdx, 130, i =>
+        {
+            _main.BeautyFpsCap = caps[i];
+            capNote.Text = "Salvo. Feche e abra o launcher para valer.";
+        });
+        perf.Children.Add(capSeg.Root);
+        perf.Children.Add(capNote);
+        var perfCard = Card(perf, 22, 18);
+        perfCard.Margin = new Thickness(0, 14, 0, 0);
+        stack.Children.Add(perfCard);
+
         return Scroll(stack);
+    }
+
+    // =====================================================================
+    //  Aba Visual (personalização)
+    // =====================================================================
+
+    private static readonly string[] SwatchAccent =
+    {
+        "#F0609E", "#FF6B6B", "#FF9F43", "#FFD54F", "#A3E635", "#4ADE80", "#2DD4BF",
+        "#22D3EE", "#38BDF8", "#60A5FA", "#9B5CF0", "#C084FC", "#F472B6", "#FFFFFF"
+    };
+
+    private static readonly string[] SwatchBg =
+    {
+        "#07091A", "#000000", "#0F172A", "#1A0B2E", "#06190F", "#1F0A12", "#111214", "#0A1F2E"
+    };
+
+    private static StackPanel Section(string title, string sub)
+    {
+        var s = new StackPanel();
+        s.Children.Add(Txt(title, 17, "#FFFFFF", FontWeights.Bold));
+        var t = Txt(sub, 12.5, MutedC, null, true);
+        t.Margin = new Thickness(0, 4, 0, 12);
+        s.Children.Add(t);
+        return s;
+    }
+
+    private static Border SectionCard(StackPanel content)
+    {
+        var c = Card(content, 22, 18);
+        c.Margin = new Thickness(0, 0, 0, 14);
+        return c;
+    }
+
+    private static Border Dot(string hex, double size, double overlap = 0) => new()
+    {
+        Width = size,
+        Height = size,
+        CornerRadius = new CornerRadius(size / 2),
+        Background = B(hex),
+        BorderBrush = B("#88FFFFFF"),
+        BorderThickness = new Thickness(1.5),
+        Margin = new Thickness(overlap, 0, 0, 0)
+    };
+
+    private void SetLookMsg(string text)
+    {
+        if (_lookMsg != null) _lookMsg.Text = text;
+    }
+
+    // Guarda o visual e refaz a janela com ele (mesma posição, mesma aba, mesmo ponto da rolagem).
+    private void ApplyLookNow()
+    {
+        _applyTimer?.Stop();
+        if (_visualScroll != null) _visualOffset = _visualScroll.VerticalOffset;
+        BeautyTheme.Commit();
+        _main.BeautyReopen(_currentIndex < 0 ? 0 : _currentIndex);
+    }
+
+    // Controles deslizantes: espera a pessoa parar de arrastar para aplicar.
+    private void ScheduleApply()
+    {
+        if (_applyTimer == null)
+        {
+            var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+            timer.Tick += (_, _) =>
+            {
+                if (Mouse.LeftButton == MouseButtonState.Pressed) return; // ainda arrastando
+                timer.Stop();
+                ApplyLookNow();
+            };
+            _applyTimer = timer;
+        }
+        _applyTimer.Stop();
+        _applyTimer.Start();
+    }
+
+    private UIElement SliderRow(string label, double min, double max, double step, double value,
+        Func<double, string> format, Action<double> set)
+    {
+        var s = new StackPanel { Margin = new Thickness(0, 12, 0, 2) };
+        var head = new Grid();
+        head.Children.Add(FieldLabel(label));
+        var shown = Txt(format(value), 12.5, SoftC);
+        shown.HorizontalAlignment = HorizontalAlignment.Right;
+        head.Children.Add(shown);
+        s.Children.Add(head);
+
+        var sl = new Slider
+        {
+            Minimum = min,
+            Maximum = max,
+            TickFrequency = step,
+            SmallChange = step,
+            LargeChange = step * 2,
+            IsSnapToTickEnabled = true,
+            Value = Math.Clamp(value, min, max),
+            Style = BeautyTheme.SliderStyle()
+        };
+        sl.ValueChanged += (_, e) =>
+        {
+            shown.Text = format(e.NewValue);
+            set(e.NewValue);
+            ScheduleApply();
+        };
+        s.Children.Add(sl);
+        return s;
+    }
+
+    private Button ActionButton(string text, Action act)
+    {
+        var b = new Button
+        {
+            Content = text,
+            Height = 38,
+            Padding = new Thickness(16, 0, 16, 0),
+            Margin = new Thickness(0, 0, 10, 8),
+            Style = BeautyTheme.GlassButton("11")
+        };
+        b.Click += (_, _) => act();
+        return b;
+    }
+
+    private UIElement PresetTile(BeautyPreset p)
+    {
+        var on = BeautyTheme.Look.Preset == p.Key;
+        var dots = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(12, 0, 0, 0)
+        };
+        dots.Children.Add(Dot(p.A1, 22));
+        dots.Children.Add(Dot(p.A2, 22, -7));
+
+        var art = new Border
+        {
+            Height = 54,
+            CornerRadius = new CornerRadius(BeautyTheme.R(10)),
+            Background = new LinearGradientBrush(BeautyTheme.C(p.Bg0), BeautyTheme.C(p.Bg2), 60),
+            Child = dots
+        };
+
+        var s = new StackPanel();
+        s.Children.Add(art);
+        var name = Txt(p.Emoji + "  " + p.Name, 13, "#FFFFFF", FontWeights.SemiBold);
+        name.Margin = new Thickness(2, 8, 0, 0);
+        s.Children.Add(name);
+
+        var tile = new Border
+        {
+            Width = 160,
+            Padding = new Thickness(8),
+            Margin = new Thickness(0, 0, 12, 12),
+            CornerRadius = new CornerRadius(BeautyTheme.R(14)),
+            BorderThickness = new Thickness(1.5),
+            BorderBrush = on ? B(Pink) : B("#33FFFFFF"),
+            Background = B("#18FFFFFF"),
+            Cursor = Cursors.Hand,
+            Child = s
+        };
+        HoverLift(tile, 1.04);
+        tile.MouseLeftButtonUp += (_, _) =>
+        {
+            BeautyTheme.ApplyPreset(p.Key);
+            ApplyLookNow();
+        };
+        return tile;
+    }
+
+    private UIElement ColorRow(string label, Func<string> get, Action<string> set, string[] quick)
+    {
+        var col = new StackPanel { Margin = new Thickness(0, 0, 0, 8) };
+        col.Children.Add(FieldLabel(label));
+
+        var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 10) };
+        var preview = Dot(get(), 34);
+        preview.Margin = new Thickness(0, 0, 10, 0);
+        row.Children.Add(preview);
+
+        var field = Field(out var tb, "#RRGGBB", 130);
+        tb.Text = get();
+        row.Children.Add(field);
+
+        var apply = new Button
+        {
+            Content = "Aplicar",
+            Height = 38,
+            Padding = new Thickness(16, 0, 16, 0),
+            Margin = new Thickness(10, 0, 0, 0),
+            Style = BeautyTheme.GlassButton("11")
+        };
+        void Commit()
+        {
+            if (BeautyTheme.TryHex(tb.Text, out var parsed))
+            {
+                set(parsed);
+                ApplyLookNow();
+            }
+            else
+            {
+                tb.Text = get();
+                SetLookMsg("Código de cor inválido. Use 6 letras/números, como #FF4FA3.");
+            }
+        }
+        apply.Click += (_, _) => Commit();
+        tb.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Enter) Commit();
+        };
+        row.Children.Add(apply);
+        col.Children.Add(row);
+
+        var swatches = new WrapPanel();
+        foreach (var color in quick)
+        {
+            var c = color;
+            var dot = Dot(c, 28);
+            dot.Margin = new Thickness(0, 0, 8, 8);
+            dot.Cursor = Cursors.Hand;
+            dot.ToolTip = c;
+            dot.MouseLeftButtonUp += (_, _) =>
+            {
+                set(c);
+                ApplyLookNow();
+            };
+            HoverLift(dot, 1.18);
+            swatches.Children.Add(dot);
+        }
+        col.Children.Add(swatches);
+        return col;
+    }
+
+    private bool PickBackgroundImage()
+    {
+        var dlg = new Microsoft.Win32.OpenFileDialog
+        {
+            Title = "Escolha a imagem de fundo",
+            Filter = "Imagens (*.png;*.jpg;*.jpeg;*.bmp)|*.png;*.jpg;*.jpeg;*.bmp"
+        };
+        if (dlg.ShowDialog(this) != true) return false;
+
+        if (!BeautyTheme.SetBackgroundImage(dlg.FileName, out var error))
+        {
+            SetLookMsg(error);
+            return false;
+        }
+        ApplyLookNow();
+        return true;
+    }
+
+    private FrameworkElement BuildVisual()
+    {
+        var look = BeautyTheme.Look;
+        var check = BeautyTheme.CheckStyle();
+        var stack = new StackPanel();
+        stack.Children.Add(Header("Visual", "Deixe o Beautiful com a sua cara: temas, cores, fundo, vidro, letras e movimento."));
+
+        // ---- Temas prontos ----
+        var themes = Section("Temas prontos", "Toque num tema para aplicar. Depois dá para ajustar tudo por baixo.");
+        var tiles = new WrapPanel();
+        foreach (var preset in BeautyTheme.Presets) tiles.Children.Add(PresetTile(preset));
+        themes.Children.Add(tiles);
+        stack.Children.Add(SectionCard(themes));
+
+        // ---- Cores ----
+        var colors = Section("Cores", "Escolha uma cor pronta ou digite um código (ex.: #FF4FA3) e toque em Aplicar.");
+        colors.Children.Add(ColorRow("COR PRINCIPAL", () => BeautyTheme.Look.Accent1, BeautyTheme.SetAccent1, SwatchAccent));
+        colors.Children.Add(ColorRow("COR SECUNDÁRIA", () => BeautyTheme.Look.Accent2, BeautyTheme.SetAccent2, SwatchAccent));
+        colors.Children.Add(ColorRow("COR DO FUNDO", () => BeautyTheme.Look.Bg1, BeautyTheme.SetBackground, SwatchBg));
+        stack.Children.Add(SectionCard(colors));
+
+        // ---- Fundo ----
+        var bg = Section("Fundo", "Céu com estrelas, auroras, degradê, cor lisa ou uma imagem sua.");
+        var styles = new[] { "stars", "aurora", "gradient", "plain", "image" };
+        Seg? styleSeg = null;
+        styleSeg = Segmented(new[] { "✨ Estrelas", "🌌 Auroras", "🎨 Degradê", "⬛ Liso", "🖼 Imagem" },
+            Math.Max(0, Array.IndexOf(styles, look.BgStyle)), 104, i =>
+            {
+                if (styles[i] == "image" && string.IsNullOrEmpty(BeautyTheme.Look.BgImage))
+                {
+                    if (!PickBackgroundImage())
+                        styleSeg?.Select(Math.Max(0, Array.IndexOf(styles, BeautyTheme.Look.BgStyle)));
+                    return;
+                }
+                BeautyTheme.Look.BgStyle = styles[i];
+                ApplyLookNow();
+            });
+        bg.Children.Add(styleSeg.Root);
+
+        var imgRow = new WrapPanel { Margin = new Thickness(0, 12, 0, 0) };
+        imgRow.Children.Add(ActionButton("🖼  Escolher imagem…", () => PickBackgroundImage()));
+        imgRow.Children.Add(ActionButton("✖  Tirar a imagem", () =>
+        {
+            BeautyTheme.ClearBackgroundImage();
+            ApplyLookNow();
+        }));
+        bg.Children.Add(imgRow);
+
+        bg.Children.Add(SliderRow("ESCURECER A IMAGEM", 0, 90, 5, look.BgDim,
+            v => (int)v + "%", v => BeautyTheme.Look.BgDim = (int)v));
+        bg.Children.Add(SliderRow("QUANTIDADE DE ESTRELAS", 0, 300, 10, look.Stars,
+            v => ((int)v).ToString(), v => BeautyTheme.Look.Stars = (int)v));
+
+        var shoot = new CheckBox { Style = check, Content = "Estrelas cadentes", IsChecked = look.Shooting, Margin = new Thickness(1, 16, 0, 0) };
+        shoot.Click += (_, _) =>
+        {
+            BeautyTheme.Look.Shooting = shoot.IsChecked == true;
+            BeautyTheme.Save();
+            UpdateRunning();
+        };
+        bg.Children.Add(shoot);
+        var vig = new CheckBox { Style = check, Content = "Escurecer as bordas (ajuda a ler o texto)", IsChecked = look.Vignette, Margin = new Thickness(1, 10, 0, 0) };
+        vig.Click += (_, _) =>
+        {
+            BeautyTheme.Look.Vignette = vig.IsChecked == true;
+            ApplyLookNow();
+        };
+        bg.Children.Add(vig);
+        stack.Children.Add(SectionCard(bg));
+
+        // ---- Vidro e formas ----
+        var shape = Section("Vidro e formas", "Transparência dos cartões, cantos, menu lateral e tamanho da interface.");
+        shape.Children.Add(SliderRow("TRANSPARÊNCIA DOS CARTÕES", 40, 100, 5, look.Glass,
+            v => (int)v + "% opaco", v => BeautyTheme.Look.Glass = (int)v));
+
+        shape.Children.Add(FieldLabel("CANTOS", 14));
+        var cornerKeys = new[] { "sharp", "soft", "round" };
+        shape.Children.Add(Segmented(new[] { "Retos", "Suaves", "Redondos" },
+            Math.Max(0, Array.IndexOf(cornerKeys, look.Corners)), 110, i =>
+            {
+                BeautyTheme.Look.Corners = cornerKeys[i];
+                ApplyLookNow();
+            }).Root);
+
+        shape.Children.Add(FieldLabel("MENU LATERAL", 14));
+        var sideKeys = new[] { "wide", "compact" };
+        shape.Children.Add(Segmented(new[] { "Largo", "Compacto (só ícones)" },
+            Math.Max(0, Array.IndexOf(sideKeys, look.Sidebar)), 160, i =>
+            {
+                BeautyTheme.Look.Sidebar = sideKeys[i];
+                ApplyLookNow();
+            }).Root);
+
+        shape.Children.Add(SliderRow("TAMANHO DA INTERFACE", 85, 130, 5, look.Zoom,
+            v => (int)v + "%", v => BeautyTheme.Look.Zoom = (int)v));
+        stack.Children.Add(SectionCard(shape));
+
+        // ---- Letras ----
+        var fonts = Section("Letras", "A fonte de todo o launcher. Se ela não existir no seu Windows, vale a padrão.");
+        var fontBox = new ComboBox();
+        StyleCombo(fontBox, "Fonte");
+        fontBox.ItemsSource = BeautyTheme.Fonts.Select(f => new LiteItem(f.Name, f.Family)).ToList();
+        fontBox.SelectedIndex = Math.Max(0, Array.FindIndex(BeautyTheme.Fonts, f => f.Family == look.Font));
+        fontBox.SelectionChanged += (_, _) =>
+        {
+            if ((fontBox.SelectedItem as LiteItem)?.Value is string family && family != BeautyTheme.Look.Font)
+            {
+                BeautyTheme.Look.Font = family;
+                ApplyLookNow();
+            }
+        };
+        fonts.Children.Add(fontBox);
+        stack.Children.Add(SectionCard(fonts));
+
+        // ---- Movimento ----
+        var motion = Section("Movimento", "Velocidade das animações do fundo e suavidade.");
+        var speeds = new[] { 0.6, 1.0, 1.6 };
+        var speedIdx = 1;
+        for (var k = 0; k < speeds.Length; k++)
+            if (Math.Abs(speeds[k] - look.Speed) < 0.05) speedIdx = k;
+        motion.Children.Add(Segmented(new[] { "🐢 Calmo", "Normal", "🐇 Rápido" }, speedIdx, 120, i =>
+        {
+            BeautyTheme.Look.Speed = speeds[i];
+            ApplyLookNow();
+        }).Root);
+        var smooth = new CheckBox { Style = check, Content = "Fundo bem suave (60 quadros, gasta mais)", IsChecked = look.Smooth, Margin = new Thickness(1, 16, 0, 0) };
+        smooth.Click += (_, _) =>
+        {
+            BeautyTheme.Look.Smooth = smooth.IsChecked == true;
+            ApplyLookNow();
+        };
+        motion.Children.Add(smooth);
+        stack.Children.Add(SectionCard(motion));
+
+        // ---- Compartilhar e restaurar ----
+        var share = Section("Compartilhar e restaurar", "Copie o código do seu tema para mandar aos amigos, ou cole o de alguém.");
+        var shareRow = new WrapPanel();
+        shareRow.Children.Add(ActionButton("📋  Copiar código do tema", () =>
+        {
+            try
+            {
+                Clipboard.SetText(BeautyTheme.Export());
+                SetLookMsg("Código copiado! Agora é só mandar para um amigo.");
+            }
+            catch { SetLookMsg("Não consegui copiar. Tente de novo."); }
+        }));
+        shareRow.Children.Add(ActionButton("📥  Colar código de tema", () =>
+        {
+            string? text = null;
+            try { text = Clipboard.GetText(); }
+            catch { /* área de transferência ocupada */ }
+
+            if (BeautyTheme.TryImport(text)) ApplyLookNow();
+            else SetLookMsg("Esse código não parece um tema do Moonlight.");
+        }));
+        shareRow.Children.Add(ActionButton("↺  Voltar ao padrão", () =>
+        {
+            BeautyTheme.ResetAll();
+            ApplyLookNow();
+        }));
+        share.Children.Add(shareRow);
+        _lookMsg = Txt("", 12.5, SoftC, null, true);
+        _lookMsg.Margin = new Thickness(2, 2, 0, 0);
+        share.Children.Add(_lookMsg);
+        stack.Children.Add(SectionCard(share));
+
+        _visualScroll = Scroll(stack);
+        return _visualScroll;
     }
 
     // =====================================================================

@@ -32,6 +32,7 @@ public class AppState
     public string PerfMode { get; set; } = "Auto"; // Auto | Full | Light | Beautiful
     public bool BeautyPt { get; set; } = true;     // modo Beautiful: legendas dos mods traduzidas para português
     public bool BeautyFx { get; set; } = true;     // modo Beautiful: estrelas e brilhos de fundo animados
+    public int FpsCap { get; set; }                // limite de quadros das animações: 0 = livre, ou 60 / 30 / 20 (vale na próxima abertura)
     public string Theme { get; set; } = "Default"; // Default | Light | Dark | Midnight
     public string GoldenCode { get; set; } = "";   // código de ativação do Golden Moon
     public bool GoldPalettesOn { get; set; }       // usar as paletas personalizadas (só com o Golden Moon)

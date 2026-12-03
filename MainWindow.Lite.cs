@@ -69,6 +69,7 @@ public partial class MainWindow
         BeginAnimation(OpacityProperty, null);
         Opacity = 1;
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        EnsureSkyBuilt(); // vindo de um modo Leve/Beautiful o céu ainda não existe
         Show();
         Activate();
     }

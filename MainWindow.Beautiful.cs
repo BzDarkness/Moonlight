@@ -48,7 +48,55 @@ public partial class MainWindow
         if (showFull) ShowFullWindow();
     }
 
+    /// <summary>
+    /// Refaz a janela Beautiful com o visual novo (cores, fundo, menu, letras…), no mesmo lugar, no mesmo tamanho e na mesma aba.
+    /// A janela velha só fecha depois que a nova já apareceu, então não pisca.
+    /// </summary>
+    internal void BeautyReopen(int tab)
+    {
+        var old = _beauty;
+        if (old == null) return;
+
+        try
+        {
+            var r = old.WindowState == WindowState.Normal
+                ? new Rect(old.Left, old.Top, old.Width, old.Height)
+                : old.RestoreBounds;
+
+            var fresh = new BeautifulWindow(this, tab);
+            fresh.WindowStartupLocation = WindowStartupLocation.Manual;
+            if (!r.IsEmpty && r.Width > 100 && r.Height > 100)
+            {
+                fresh.Left = r.Left;
+                fresh.Top = r.Top;
+                fresh.Width = r.Width;
+                fresh.Height = r.Height;
+            }
+            if (old.WindowState == WindowState.Maximized) fresh.WindowState = WindowState.Maximized;
+
+            _beauty = fresh;
+            fresh.ContentRendered += (_, _) =>
+            {
+                old.Switching = true; // fechar a janela velha não fecha o launcher
+                try { old.Close(); } catch { /* */ }
+            };
+            fresh.Show();
+            fresh.Activate();
+        }
+        catch (Exception ex)
+        {
+            LauncherLog.Write("Modo Beautiful: não consegui aplicar o visual novo", ex);
+        }
+    }
+
     // ---------- Extras que a janela bonita lê ----------
+
+    /// <summary>Limite de quadros das animações (0 = padrão). Vale na próxima abertura do launcher.</summary>
+    internal int BeautyFpsCap
+    {
+        get => (_state.FpsCap is 20 or 30) ? _state.FpsCap : 0;
+        set { _state.FpsCap = (value is 20 or 30) ? value : 0; SaveState(); }
+    }
 
     internal static string BeautyLoaderDesc(Loader l) => Info[l].Desc;
 

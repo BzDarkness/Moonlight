@@ -3069,6 +3069,19 @@
                                     <TextBlock x:Name="PerfInfo" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" Margin="2,6,0,0"
                                                TextWrapping="Wrap"/>
                                     <TextBlock x:Name="PerfMemText" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" Margin="2,4,0,0"/>
+                                    <TextBlock Text="🎞  Limite de quadros das animações" FontSize="14" FontWeight="SemiBold" Margin="0,16,0,2"/>
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,0,0,8"
+                                               Text="Menos quadros = menos uso de processador, placa de vídeo e bateria. Vale na próxima vez que o launcher abrir (e também no modo Beautiful)."/>
+                                    <WrapPanel x:Name="FpsPanel">
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="0" GroupName="fpscap"
+                                                     Content="⚡  Padrão (60)" Checked="FpsCap_Checked"/>
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="30" GroupName="fpscap"
+                                                     Content="🍃  30 quadros" Checked="FpsCap_Checked"/>
+                                        <RadioButton Style="{StaticResource LoaderButton}" Tag="20" GroupName="fpscap"
+                                                     Content="🔋  20 quadros" Checked="FpsCap_Checked"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="FpsInfo" FontSize="12.5" Foreground="{DynamicResource Text2Brush}" Margin="2,6,0,0"
+                                               TextWrapping="Wrap"/>
                                     <WrapPanel Margin="0,14,0,0">
                                         <Button Style="{StaticResource PlayButton}" Content="🧹  Liberar memória agora"
                                                 FontSize="14" Padding="18,9" Margin="0,0,10,8" Click="FreeMemory_Click"/>

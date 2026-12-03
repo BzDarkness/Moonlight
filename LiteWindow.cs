@@ -165,7 +165,7 @@ public sealed class LiteWindow : Window
         ParseStyle(FlatButtonXaml, ("@BG", bg), ("@HOVER", hover), ("@PRESS", press), ("@FG", fg));
 
     // Botão de vidro: cantos redondos, fundo translúcido e borda fininha.
-    private const string GlassButtonXaml = @"
+    internal const string GlassButtonXaml = @"
 <Style " + Ns + @" TargetType=""Button"">
   <Setter Property=""Foreground"" Value=""#F2F4FF""/>
   <Setter Property=""Cursor"" Value=""Hand""/>
@@ -196,7 +196,7 @@ public sealed class LiteWindow : Window
     internal static Style GlassButton(string radius = "10") => ParseStyle(GlassButtonXaml, ("@R", radius));
 
     // Botão principal: degradê rosa → roxo com um brilho suave (um efeito só, parado).
-    private const string AccentButtonXaml = @"
+    internal const string AccentButtonXaml = @"
 <Style " + Ns + @" TargetType=""Button"">
   <Setter Property=""Foreground"" Value=""White""/>
   <Setter Property=""Cursor"" Value=""Hand""/>
