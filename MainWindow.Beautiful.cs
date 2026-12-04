@@ -1,5 +1,6 @@
 using System.Text.RegularExpressions;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Threading;
 using IOPath = System.IO.Path;
 
@@ -13,6 +14,83 @@ public partial class MainWindow
 {
     private BeautifulWindow? _beauty;
     private bool _startBeauty; // o launcher abriu com o modo Beautiful já escolhido
+
+    // ---------- Telas da janela completa "emprestadas" ao Beautiful ----------
+    // Skins (e criador), biblioteca de mods (lista, instalados, modpacks), conversas e Golden Moon são as MESMAS telas
+    // do modo completo: o Beautiful as encaixa nas suas abas e, ao fechar, devolve cada uma ao lugar de origem.
+
+    private sealed record LentPage(FrameworkElement Page, Panel? Parent, int Index, Thickness Margin);
+
+    private readonly Dictionary<string, LentPage> _lent = new();
+    private readonly Dictionary<string, object> _lentOwner = new();
+
+    internal bool BeautyGoldenActive => GoldenActive;
+
+    private static void DetachFromParent(FrameworkElement el)
+    {
+        switch (el.Parent)
+        {
+            case Panel p: p.Children.Remove(el); break;
+            case Decorator d: d.Child = null; break;
+            case ContentControl c: c.Content = null; break;
+        }
+    }
+
+    internal FrameworkElement? BeautyLendPage(string tag, object owner)
+    {
+        FrameworkElement? page = tag switch
+        {
+            "Skins" => PageSkins,
+            "Mods" => PageMods,
+            "Friends" => PageFriends,
+            "Golden" => PageGolden,
+            _ => null
+        };
+        if (page == null) return null;
+
+        if (!_lent.ContainsKey(tag))
+        {
+            var parent = page.Parent as Panel;
+            _lent[tag] = new LentPage(page, parent, parent?.Children.IndexOf(page) ?? -1, page.Margin);
+        }
+
+        DetachFromParent(page);   // sai da janela grande (ou da janela Beautiful anterior)
+        page.Margin = new Thickness(0);
+        page.Visibility = Visibility.Visible;
+        _lentOwner[tag] = owner;
+        return page;
+    }
+
+    /// <summary>A janela Beautiful que fechou devolve à janela grande as telas que ainda são dela.</summary>
+    internal void BeautyReleasePages(object owner)
+    {
+        foreach (var tag in _lentOwner.Where(kv => ReferenceEquals(kv.Value, owner)).Select(kv => kv.Key).ToList())
+        {
+            _lentOwner.Remove(tag);
+            if (!_lent.Remove(tag, out var l)) continue;
+
+            DetachFromParent(l.Page);
+            l.Page.Margin = l.Margin;
+            l.Page.Visibility = Visibility.Collapsed;
+            if (l.Parent != null && !l.Parent.Children.Contains(l.Page))
+                l.Parent.Children.Insert(Math.Clamp(l.Index, 0, l.Parent.Children.Count), l.Page);
+        }
+    }
+
+    /// <summary>Acorda a tela emprestada (as outras dormem para poupar memória) e faz o que a janela completa faria ao abri-la.</summary>
+    internal void BeautyActivatePage(string tag)
+    {
+        _renderPaused = false;   // o boneco 3D só descansa quando a janela some de verdade
+        SetActiveTab(tag);
+
+        if (tag == "Mods") EnterModsPage();
+        if (tag == "Friends" && _chatWith != null) ClearUnread(_chatWith);
+        if (tag == "Skins")
+        {
+            SkinView.Paused = false;
+            SkinEditorView.Paused = false;
+        }
+    }
 
     /// <summary>Pega a cor de cada mod pela foto dele (usada nos cartões sem banner do modo Beautiful).</summary>
     internal void BeautyColorize(List<ContentItem> items)

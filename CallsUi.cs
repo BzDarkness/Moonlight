@@ -231,7 +231,7 @@ public partial class MainWindow
     private void MissedCall(FriendVm vm, bool notify)
     {
         AddCallLine(vm.Id, "📵 Chamada perdida");
-        var viewing = _chatWith == vm && PageFriends.IsVisible && IsActive;
+        var viewing = _chatWith == vm && PageFriends.IsVisible && (IsActive || _beauty is { IsActive: true });
         if (viewing) return;
         vm.Unread++;
         _fs.Unread[vm.Id] = vm.Unread;
@@ -496,7 +496,7 @@ public partial class MainWindow
             c?.Sharing ?? false, c?.PeerSharing ?? false, c?.Watching ?? false, _hasFrame,
             c?.ShareAudioFailed ?? false, pulse, c?.ShareLabel ?? "");
 
-        var stageVisible = _chatWith?.Id == peer.Id && PageFriends.IsVisible && IsVisible && WindowState != WindowState.Minimized;
+        var stageVisible = _chatWith?.Id == peer.Id && PageFriends.IsVisible && (IsVisible || _beauty is { IsVisible: true }) && WindowState != WindowState.Minimized;
         if (stageVisible)
         {
             CallStageCtl.Render(view);

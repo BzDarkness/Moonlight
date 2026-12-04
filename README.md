@@ -2,6 +2,22 @@
 
 Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
+## Novidades da versão 1.10.1 — Discord dentro de Conversas 🎮💬
+
+- **Nova parte "🎮 Discord" na aba Conversas (modo Beautiful):** no alto da aba há dois botões, **💬 Moonlight** (amigos e chat do launcher, igual a antes) e **🎮 Discord**. Em Discord, clique em **Conectar com o Discord**, entre na sua conta e use servidores, mensagens diretas e chamadas de voz sem sair do launcher.
+- **Seguro:** o login é feito na página oficial do Discord, dentro de um navegador embutido (WebView2 do Windows). O launcher **não vê senha, 2FA nem token**; guarda só a sessão em `%AppData%\MoonlightLauncher\discord-web`, então a conta continua conectada na próxima vez. **Sair do Discord** apaga a sessão.
+- **Leve:** ao sair da aba, trocar para Moonlight, esconder ou minimizar o launcher, o navegador do Discord é **destruído** e a memória volta ao Windows (a aba fica inativa, como as outras). Ao voltar, reabre sozinho já conectado.
+- Microfone, câmera e avisos são liberados só para o discord.com. Links que o Discord abre em janela nova vão para o seu navegador. Botões **Recarregar** e **Navegador** na barra.
+- Precisa do **WebView2 Runtime** (já vem no Windows 11; no Windows 10, o launcher mostra um botão para baixar). O pacote `Microsoft.Web.WebView2` foi adicionado ao `.csproj`.
+- Código novo em `BeautyDiscord.cs` e `BeautifulWindow.Discord.cs`.
+
+## Novidades da versão 1.10.0 — o Beautiful ganha tudo do modo completo 🌙👑
+
+- **Novas abas no menu de cima:** Biblioteca (modo lista, mods instalados com desativar/excluir e criador de modpacks), Skins (escolher skin e o criador de skin), Conversas (amigos e chat), Golden Moon e Perfil. São as mesmas telas do modo completo, encaixadas no Beautiful, então funcionam igual. O menu agora tem 11 abas só com ícones (passe o mouse para ver o nome; Ctrl+1 a Ctrl+9 pulam entre as primeiras).
+- **Perfil novo:** nome de exibição, frase "sobre mim", foto e banner. **GIF animado na foto e no banner só com o Golden Moon**; sem ele, PNG, JPG ou BMP. Fica salvo em `%AppData%\MoonlightLauncher\profile`.
+- **Cartão do perfil no topo:** a foto tem um anel de cor girando, bolinha de "online" e coroa 👑 para quem tem Golden Moon. Clicar abre um cartão com banner, frase, "Editar perfil" e "Trocar conta".
+- O ícone do launcher continua trocável em **Visual → Ícone do launcher**.
+
 ## Novidades da versão 1.9.9 — Beautiful com abas em cima, cores com conta-gotas e banners 🌙✨
 
 - **Abas em cima, só com ícones:** o menu virou uma cápsula de vidro no alto da janela (logo à esquerda, ícones no centro com uma pílula brilhante que desliza, conta à direita). Em **Visual → Vidro e formas → Menu (abas)** dá para voltar ao menu lateral (largo ou compacto) e ligar o **nome embaixo dos ícones**.

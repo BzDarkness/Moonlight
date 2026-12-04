@@ -845,7 +845,7 @@ public partial class MainWindow
         UpdateLast(vm);
         SortFriends();
 
-        var viewing = _chatWith == vm && PageFriends.IsVisible && IsActive;
+        var viewing = _chatWith == vm && PageFriends.IsVisible && (IsActive || _beauty is { IsActive: true });
         if (_chatWith == vm) { _chatVms.Add(ToChatVm(line)); ScrollChatEnd(); TypingText.Text = ""; }
 
         if (!viewing)
@@ -943,6 +943,7 @@ public partial class MainWindow
 
     private void ShowFriendsPage()
     {
+        if (_beauty != null) { _beauty.NavigateTag("Friends"); return; }
         PagePlay.Visibility = Visibility.Collapsed;
         PageFriends.Visibility = Visibility.Visible;
         SetActiveTab("Friends");
@@ -953,6 +954,7 @@ public partial class MainWindow
 
     private void FriendsBack_Click(object sender, RoutedEventArgs e)
     {
+        if (_beauty != null) { _beauty.NavigateTag("Home"); return; }
         PageFriends.Visibility = Visibility.Collapsed;
         PagePlay.Visibility = Visibility.Visible;
         SetActiveTab("Play");

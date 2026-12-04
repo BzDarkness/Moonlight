@@ -439,6 +439,7 @@ public partial class MainWindow : Window
 
     private void GoTo(string tag)
     {
+        if (_beauty != null) { _beauty.NavigateTag(tag); return; }   // no modo Beautiful as telas são abas dele
         if (tag == "Golden") { GoldenNav.IsChecked = true; return; }
         foreach (var rb in NavPanel.Children.OfType<RadioButton>())
             if (rb.Tag?.ToString() == tag)

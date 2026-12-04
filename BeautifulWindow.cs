@@ -19,7 +19,7 @@ namespace MoonlightLauncher;
 /// Abas: Início, Jogar, Versões, Mods (legendas em inglês ⇄ português, sem mexer nos nomes) e Ajustes.
 /// Como o modo Leve, esta janela só mostra e pede: contas, versões e o jogo continuam na MainWindow (escondida).
 /// </summary>
-public sealed class BeautifulWindow : Window
+public sealed partial class BeautifulWindow : Window
 {
     private readonly MainWindow _main;
 
@@ -55,9 +55,12 @@ public sealed class BeautifulWindow : Window
     {
         public string Title = "";
         public string Glyph = "";
+        public string Tag = "";
+        public string Tip = "";
         public Func<FrameworkElement> Build = null!;
         public FrameworkElement? Page;
         public Action? OnShow;
+        public Action? OnHide;
         public Button Btn = null!;
         public TextBlock Icon = null!;
         public TextBlock Label = null!;
@@ -140,7 +143,7 @@ public sealed class BeautifulWindow : Window
 
     internal bool Switching { get; set; }
 
-    private const int VisualTab = 4;
+    private int VisualTab => _nav.FindIndex(n => n.Tag == "Visual");
     private readonly int _startTab;
     private DispatcherTimer? _applyTimer;
     private static double _visualOffset;   // onde a aba Visual estava rolada (continua no mesmo lugar depois de aplicar)
@@ -231,16 +234,18 @@ public sealed class BeautifulWindow : Window
             Navigate(_startTab >= 0 && _startTab < _nav.Count ? _startTab : 0);
             if (_startTab < 0) PlayIntro();
         };
-        IsVisibleChanged += (_, _) => UpdateRunning();
-        StateChanged += (_, _) => UpdateRunning();
+        IsVisibleChanged += (_, _) => { UpdateRunning(); DiscordVisibilityChanged(); };
+        StateChanged += (_, _) => { UpdateRunning(); DiscordVisibilityChanged(); };
         PreviewKeyDown += OnKeys;
         Closed += (_, _) =>
         {
+            _discordHost?.Hidden();   // fecha o navegador do Discord
             _timer.Stop();
             _shootTimer.Stop();
             _applyTimer?.Stop();
             _trCts.Cancel();
             Translator.Flush();
+            _main.BeautyReleasePages(this);   // devolve à janela grande as telas emprestadas (Skins, Conversas…)
             if (!Switching) _main.Close(); // fechar a janela bonita fecha o launcher
         };
     }
@@ -803,7 +808,7 @@ public sealed class BeautifulWindow : Window
                 Padding = compact ? new Thickness(0) : new Thickness(18, 0, 0, 0),
                 Style = style,
                 Content = row,
-                ToolTip = it.Title + "  (Ctrl+" + (i + 1) + ")"
+                ToolTip = (it.Tip.Length > 0 ? it.Tip : it.Title) + (i < 9 ? "  (Ctrl+" + (i + 1) + ")" : "")
             };
             it.Btn.Click += (_, _) => Navigate(idx);
             list.Children.Add(it.Btn);
@@ -878,19 +883,25 @@ public sealed class BeautifulWindow : Window
     // ---------- Menu em cima (só ícones) ----------
 
     private static bool IsTop => BeautyTheme.Look.Sidebar == "top";
-    private static double TopBtnW => BeautyTheme.Look.NavLabels ? 86 : 60;
+    private static double TopBtnW => BeautyTheme.Look.NavLabels ? 74 : 52;
     private static double TopBtnH => BeautyTheme.Look.NavLabels ? 60 : 46;
-    private const double TopGap = 6;
+    private const double TopGap = 4;
     private static double TopPitch => TopBtnW + TopGap;
 
     private void AddNavItems()
     {
-        _nav.Add(new NavItem { Title = "Início", Glyph = "\uE80F", Build = BuildHome, OnShow = RefreshHome });
-        _nav.Add(new NavItem { Title = "Jogar", Glyph = "\uE768", Build = BuildPlay, OnShow = RefreshPlayInfo });
-        _nav.Add(new NavItem { Title = "Versões", Glyph = "\uE8F1", Build = BuildVersions, OnShow = RefreshVersionsPage });
-        _nav.Add(new NavItem { Title = "Mods", Glyph = "\uE74C", Build = BuildMods, OnShow = OnModsShown });
-        _nav.Add(new NavItem { Title = "Visual", Glyph = "\uE790", Build = BuildVisual });
-        _nav.Add(new NavItem { Title = "Ajustes", Glyph = "\uE713", Build = BuildSettings });
+        _nav.Add(new NavItem { Tag = "Home", Title = "Início", Glyph = "\uE80F", Build = BuildHome, OnShow = RefreshHome });
+        _nav.Add(new NavItem { Tag = "Play", Title = "Jogar", Glyph = "\uE768", Build = BuildPlay, OnShow = RefreshPlayInfo });
+        _nav.Add(new NavItem { Tag = "Versions", Title = "Versões", Glyph = "\uE8F1", Build = BuildVersions, OnShow = RefreshVersionsPage });
+        _nav.Add(new NavItem { Tag = "ModsNative", Title = "Mods", Glyph = "\uE74C", Build = BuildMods, OnShow = OnModsShown });
+        // Telas do modo completo, encaixadas aqui:
+        _nav.Add(new NavItem { Tag = "Mods", Title = "Biblioteca", Tip = "Biblioteca: modo lista, mods instalados (desativar/excluir) e modpacks", Glyph = "\uE7B8", Build = () => BuildHosted("Mods"), OnShow = () => _main.BeautyActivatePage("Mods") });
+        _nav.Add(new NavItem { Tag = "Skins", Title = "Skins", Tip = "Skins: escolher skin e criar a sua", Glyph = "\uE70F", Build = () => BuildHosted("Skins"), OnShow = () => _main.BeautyActivatePage("Skins") });
+        _nav.Add(new NavItem { Tag = "Friends", Title = "Conversas", Tip = "Conversas com amigos e Discord", Glyph = "\uE8BD", Build = BuildFriendsWithDiscord, OnShow = () => { _main.BeautyActivatePage("Friends"); _discordHost?.Shown(); }, OnHide = () => _discordHost?.Hidden() });
+        _nav.Add(new NavItem { Tag = "Golden", Title = "Golden Moon", Glyph = "\uE735", Build = () => BuildHosted("Golden"), OnShow = () => _main.BeautyActivatePage("Golden") });
+        _nav.Add(new NavItem { Tag = "Profile", Title = "Perfil", Glyph = "\uE77B", Build = BuildProfile, OnShow = RefreshProfileUi });
+        _nav.Add(new NavItem { Tag = "Visual", Title = "Visual", Glyph = "\uE790", Build = BuildVisual });
+        _nav.Add(new NavItem { Tag = "Settings", Title = "Ajustes", Glyph = "\uE713", Build = BuildSettings });
     }
 
     // O logo do launcher (o que a pessoa escolheu na aba Visual). Clicar leva para a aba Visual, onde dá para trocar.
@@ -1013,7 +1024,7 @@ public sealed class BeautifulWindow : Window
                 Padding = new Thickness(0),
                 Style = style,
                 Content = col,
-                ToolTip = it.Title + "  (Ctrl+" + (i + 1) + ")"
+                ToolTip = (it.Tip.Length > 0 ? it.Tip : it.Title) + (i < 9 ? "  (Ctrl+" + (i + 1) + ")" : "")
             };
             it.Btn.Click += (_, _) => Navigate(idx);
             list.Children.Add(it.Btn);
@@ -1024,46 +1035,13 @@ public sealed class BeautifulWindow : Window
         Grid.SetColumn(navGrid, 1);
         g.Children.Add(navGrid);
 
-        // Direita: conta
-        _chipInitial.FontSize = 15;
-        _chipInitial.FontWeight = FontWeights.Bold;
-        _chipInitial.Foreground = Brushes.White;
-        _chipInitial.HorizontalAlignment = HorizontalAlignment.Center;
-        _chipInitial.VerticalAlignment = VerticalAlignment.Center;
-        var avatar = new Border
-        {
-            Width = 36,
-            Height = 36,
-            CornerRadius = new CornerRadius(18),
-            Background = BeautyTheme.GradDiag,
-            Child = _chipInitial,
-            Margin = new Thickness(0, 0, 10, 0)
-        };
-        _chipName.FontSize = 13;
-        _chipName.FontWeight = FontWeights.SemiBold;
-        _chipName.Foreground = Brushes.White;
-        _chipName.TextTrimming = TextTrimming.CharacterEllipsis;
-        _chipName.MaxWidth = 130;
-        _chipType.FontSize = 10;
-        _chipType.Foreground = B(MutedC);
-        var who = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        who.Children.Add(_chipName);
-        who.Children.Add(_chipType);
-        var chipRow = new StackPanel { Orientation = Orientation.Horizontal };
-        chipRow.Children.Add(avatar);
-        chipRow.Children.Add(who);
-        var chip = new Button
-        {
-            Height = 52,
-            Padding = new Thickness(10, 0, 14, 0),
-            Style = NavStyle("Left"),
-            Content = chipRow,
-            HorizontalAlignment = HorizontalAlignment.Right,
-            ToolTip = "Trocar ou adicionar conta"
-        };
-        chip.Click += (_, _) => OpenAccounts();
+        // Direita: perfil (foto, nome, anel animado). Clicar abre o cartão do perfil.
+        var chip = BuildProfileChip();
         Grid.SetColumn(chip, 2);
         g.Children.Add(chip);
+
+        _topNames = names;
+        SizeChanged += (_, _) => UpdateTopCompact();
 
         return new Border
         {
@@ -1095,6 +1073,8 @@ public sealed class BeautifulWindow : Window
     private void Navigate(int index)
     {
         if (index < 0 || index >= _nav.Count || index == _currentIndex) return;
+
+        if (_currentIndex >= 0 && _currentIndex < _nav.Count) _nav[_currentIndex].OnHide?.Invoke();   // a aba que sai dorme (ex.: fecha o Discord)
 
         var item = _nav[index];
         item.Page ??= item.Build();
@@ -1189,7 +1169,7 @@ public sealed class BeautifulWindow : Window
     private static readonly string[] Tips =
     {
         "Dica: na aba Mods dá para ligar as legendas em português sem mudar o nome de nenhum mod.",
-        "Dica: use Ctrl+1 a Ctrl+6 para pular entre as abas.",
+        "Dica: use Ctrl+1 a Ctrl+9 para pular entre as abas.",
         "Dica: na aba Visual dá para trocar cores, fundo, letras e até usar uma imagem sua.",
         "Dica: copie o código do seu tema na aba Visual e mande para um amigo.",
         "Dica: versões marcadas com ✔ já estão baixadas e abrem na hora.",
@@ -1317,7 +1297,7 @@ public sealed class BeautifulWindow : Window
             b.Click += (_, _) => act();
             return b;
         }
-        quick.Children.Add(Quick("🧩  Procurar mods", () => Navigate(3)));
+        quick.Children.Add(Quick("🧩  Procurar mods", () => NavigateTag("ModsNative")));
         quick.Children.Add(Quick("🎨  Personalizar o visual", () => Navigate(VisualTab)));
         quick.Children.Add(Quick("📁  Pasta do jogo", () => _main.LiteOpenFolder("")));
         quick.Children.Add(Quick("🌠  Estrela cadente", ShootingStar));
@@ -1695,6 +1675,7 @@ public sealed class BeautifulWindow : Window
             _chipName.Text = active?.Name ?? "Sem conta";
             _chipType.Text = active?.TypeLabel ?? "toque para entrar";
             _chipInitial.Text = string.IsNullOrEmpty(active?.Name) ? "?" : active!.Name.Substring(0, 1).ToUpperInvariant();
+            RefreshProfileUi();
         }
         finally { _updating = false; }
 
