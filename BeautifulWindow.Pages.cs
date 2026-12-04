@@ -70,8 +70,8 @@ public sealed partial class BeautifulWindow
         try { wrap.Resources.MergedDictionaries.Add(_main.Resources); }
         catch (Exception ex) { LauncherLog.Write("Beautiful: não consegui levar os estilos para a tela " + tag, ex); }
 
-        wrap.SetValue(TextElement.ForegroundProperty, _main.Foreground);
-        wrap.SetValue(TextElement.FontFamilyProperty, _main.FontFamily);
+        wrap.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, _main.Foreground);
+        wrap.SetValue(System.Windows.Documents.TextElement.FontFamilyProperty, _main.FontFamily);
 
         var page = _main.BeautyLendPage(tag, this);
         if (page != null)
