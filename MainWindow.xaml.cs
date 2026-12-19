@@ -103,6 +103,8 @@ public partial class MainWindow : Window
         });
 
         LoadState();
+        DiscordRpc.Configure(_state.DiscordRpc);
+        DiscordRpc.ShowLauncher(); // Discord: "Usando MoonlightLauncher"
         Loaded += OnLoaded;
     }
 
@@ -858,6 +860,7 @@ public partial class MainWindow : Window
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
         EnterGameMode();
+        DiscordRpc.ShowPlaying(); // Discord: + "Jogando Minecraft Java Edition"
         FriendsOnGameStarted(); // amigos veem que estou jogando; começa a escutar o "Abrir para LAN"
 
         _ = PlayLaunchAnimationAsync(); // treme, fica branco e some enquanto o Minecraft estiver aberto
@@ -881,6 +884,7 @@ public partial class MainWindow : Window
         ExitGameMode();
         EndModpackSession();
         FriendsOnGameExited();
+        DiscordRpc.ShowLauncher(); // o jogo fechou: volta só "Usando MoonlightLauncher"
         if (_lite != null)
         {
             _lite.Reappear(); // interface leve: a janelinha volta, a grande continua escondida

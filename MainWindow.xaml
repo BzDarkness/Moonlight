@@ -3116,6 +3116,21 @@
                             <Border Style="{StaticResource Card}">
                                 <StackPanel>
                                     <Grid>
+                                        <TextBlock Text="🎮  Discord (Rich Presence)" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                                            <TextBlock Text="Mostrar no meu perfil" FontSize="12" Foreground="{DynamicResource Muted}"
+                                                       VerticalAlignment="Center" Margin="0,0,10,0"/>
+                                            <ToggleButton x:Name="DiscordRpcToggle" Style="{StaticResource ModSwitch}" Click="DiscordRpcToggle_Click"/>
+                                        </StackPanel>
+                                    </Grid>
+                                    <TextBlock TextWrapping="Wrap" Foreground="{DynamicResource Muted}" FontSize="12.5" Margin="0,6,0,0"
+                                               Text="Com o Discord aberto no PC, seu perfil mostra &quot;Usando MoonlightLauncher&quot; enquanto o launcher estiver aberto e &quot;Jogando Minecraft Java Edition&quot; quando você abrir o jogo por aqui. Tudo acontece dentro do seu computador: o launcher não pede login nem token do Discord."/>
+                                </StackPanel>
+                            </Border>
+
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <Grid>
                                         <TextBlock Text="🔄  Atualizações" FontSize="17" FontWeight="Bold" VerticalAlignment="Center"/>
                                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                             <TextBlock Text="Atualizar automaticamente" FontSize="12" Foreground="{DynamicResource Muted}"

@@ -76,6 +76,12 @@ public partial class App : Application
 
         base.OnStartup(e);
     }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        DiscordRpc.Stop(); // fecha a conexão: o Discord tira a atividade do perfil
+        base.OnExit(e);
+    }
 }
 
 public static class LauncherLog

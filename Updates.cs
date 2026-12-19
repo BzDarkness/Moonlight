@@ -535,6 +535,7 @@ public partial class MainWindow
     {
         AutoUpdateToggle.IsChecked = _state.AutoUpdate;
         InitShortcutSettings();
+        InitDiscordRpcSettings();
         UpdateVersionText.Text = $"Versão instalada: {Updater.CurrentText}";
         if (!Updater.IsConfigured)
             UpdateStatusText.Text = "As atualizações não estão ligadas neste build (compile pelo GitHub Actions).";
