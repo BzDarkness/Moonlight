@@ -672,6 +672,15 @@ public partial class MainWindow : Window
             if (_pendingPack != null) BeginModpackSession(_pendingPack);
             _gameMc = selected;
             _gameLoader = _loader;
+
+            // Modo Beautiful: o bonequinho da skin termina de correr na barra, dá tchau e só então o jogo abre.
+            if (_beauty != null)
+            {
+                StatusText.Text = "Tudo pronto! Abrindo o Minecraft… 👋";
+                try { await _beauty.PlayRunnerFinishAsync(); }
+                catch (Exception ex) { LauncherLog.Write("Boneco da barra (continua abrindo o jogo)", ex); }
+            }
+
             WatchProcess(process, DateTime.Now);
 
             _state.Modo = _loader.ToString();

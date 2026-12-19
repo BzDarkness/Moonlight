@@ -47,6 +47,18 @@ public sealed partial class BeautifulWindow
             return;
         }
 
+        // Telas que moram dentro de um grupo (Explorar/Biblioteca, Perfil/Golden Moon, Ajustes/Visual): abre o grupo na parte certa.
+        if (_subHome.TryGetValue(tag, out var home))
+        {
+            var gi = _nav.FindIndex(n => n.Tag == home.Group);
+            if (gi >= 0)
+            {
+                _nav[gi].SelectSub?.Invoke(home.Index, _currentIndex == gi);
+                Navigate(gi);
+            }
+            return;
+        }
+
         var i = _nav.FindIndex(n => n.Tag == tag);
         if (i >= 0) Navigate(i);
     }

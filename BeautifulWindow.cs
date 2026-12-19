@@ -61,6 +61,7 @@ public sealed partial class BeautifulWindow : Window
         public FrameworkElement? Page;
         public Action? OnShow;
         public Action? OnHide;
+        public Action<int, bool>? SelectSub;   // só nos grupos: abre uma das partes (posição, chamar OnShow?)
         public Button Btn = null!;
         public TextBlock Icon = null!;
         public TextBlock Label = null!;
@@ -82,6 +83,7 @@ public sealed partial class BeautifulWindow : Window
     private readonly CheckBox _hideOnPlay = new();
     private readonly List<Button> _playButtons = new();
     private readonly List<ProgressBar> _bars = new();
+    private readonly List<RunnerBar> _runnerBars = new();   // barras com o boneco da skin correndo em cima
     private readonly List<TextBlock> _statuses = new();
     private readonly TextBlock _chipName = new();
     private readonly TextBlock _chipType = new();
@@ -890,18 +892,21 @@ public sealed partial class BeautifulWindow : Window
 
     private void AddNavItems()
     {
+        // 7 ícones no menu. Mods, Perfil e Ajustes são grupos com um seletor no alto (ver BeautifulWindow.Groups.cs).
         _nav.Add(new NavItem { Tag = "Home", Title = "Início", Glyph = "\uE80F", Build = BuildHome, OnShow = RefreshHome });
-        _nav.Add(new NavItem { Tag = "Play", Title = "Jogar", Glyph = "\uE768", Build = BuildPlay, OnShow = RefreshPlayInfo });
-        _nav.Add(new NavItem { Tag = "Versions", Title = "Versões", Glyph = "\uE8F1", Build = BuildVersions, OnShow = RefreshVersionsPage });
-        _nav.Add(new NavItem { Tag = "ModsNative", Title = "Mods", Glyph = "\uE74C", Build = BuildMods, OnShow = OnModsShown });
+        _nav.Add(new NavItem { Tag = "Versions", Title = "Jogar", Tip = "Jogar: escolher a versão e o modo (Vanilla, Forge, Fabric…)", Glyph = "\uE768", Build = BuildVersions, OnShow = RefreshVersionsPage });
+        _nav.Add(MakeGroup("ModsHub", "Mods", "\uE74C", "Mods: procurar mods e a biblioteca (mods instalados e modpacks)",
+            new SubPage { Tag = "ModsNative", Label = "Explorar", Build = BuildMods, OnShow = OnModsShown },
+            new SubPage { Tag = "Mods", Label = "Biblioteca", Build = () => BuildHosted("Mods"), OnShow = () => _main.BeautyActivatePage("Mods") }));
         // Telas do modo completo, encaixadas aqui:
-        _nav.Add(new NavItem { Tag = "Mods", Title = "Biblioteca", Tip = "Biblioteca: modo lista, mods instalados (desativar/excluir) e modpacks", Glyph = "\uE7B8", Build = () => BuildHosted("Mods"), OnShow = () => _main.BeautyActivatePage("Mods") });
         _nav.Add(new NavItem { Tag = "Skins", Title = "Skins", Tip = "Skins: escolher skin e criar a sua", Glyph = "\uE70F", Build = () => BuildHosted("Skins"), OnShow = () => _main.BeautyActivatePage("Skins") });
         _nav.Add(new NavItem { Tag = "Friends", Title = "Conversas", Tip = "Conversas com amigos e Discord", Glyph = "\uE8BD", Build = BuildFriendsWithDiscord, OnShow = () => { _main.BeautyActivatePage("Friends"); _discordHost?.Shown(); }, OnHide = () => _discordHost?.Hidden() });
-        _nav.Add(new NavItem { Tag = "Golden", Title = "Golden Moon", Glyph = "\uE735", Build = () => BuildHosted("Golden"), OnShow = () => _main.BeautyActivatePage("Golden") });
-        _nav.Add(new NavItem { Tag = "Profile", Title = "Perfil", Glyph = "\uE77B", Build = BuildProfile, OnShow = RefreshProfileUi });
-        _nav.Add(new NavItem { Tag = "Visual", Title = "Visual", Glyph = "\uE790", Build = BuildVisual });
-        _nav.Add(new NavItem { Tag = "Settings", Title = "Ajustes", Glyph = "\uE713", Build = BuildSettings });
+        _nav.Add(MakeGroup("Me", "Perfil", "\uE77B", "Perfil e Golden Moon",
+            new SubPage { Tag = "Profile", Label = "Perfil", Build = BuildProfile, OnShow = RefreshProfileUi },
+            new SubPage { Tag = "Golden", Label = "Golden Moon", Build = () => BuildHosted("Golden"), OnShow = () => _main.BeautyActivatePage("Golden") }));
+        _nav.Add(MakeGroup("Settings", "Ajustes", "\uE713", "Ajustes e visual do launcher",
+            new SubPage { Tag = "Settings", Label = "Ajustes", Build = BuildSettings },
+            new SubPage { Tag = "Visual", Label = "Visual", Build = BuildVisual, OnShow = RestoreVisualScroll }));
     }
 
     // O logo do launcher (o que a pessoa escolheu na aba Visual). Clicar leva para a aba Visual, onde dá para trocar.
@@ -919,7 +924,7 @@ public sealed partial class BeautifulWindow : Window
             };
             RenderOptions.SetBitmapScalingMode(img, BitmapScalingMode.HighQuality);
             HoverLift(img, 1.12);
-            img.MouseLeftButtonUp += (_, _) => Navigate(VisualTab);
+            img.MouseLeftButtonUp += (_, _) => NavigateTag("Visual");
             return img;
         }
         catch { return null; }
@@ -1169,7 +1174,7 @@ public sealed partial class BeautifulWindow : Window
     private static readonly string[] Tips =
     {
         "Dica: na aba Mods dá para ligar as legendas em português sem mudar o nome de nenhum mod.",
-        "Dica: use Ctrl+1 a Ctrl+9 para pular entre as abas.",
+        "Dica: use Ctrl+1 a Ctrl+7 para pular entre as abas.",
         "Dica: na aba Visual dá para trocar cores, fundo, letras e até usar uma imagem sua.",
         "Dica: copie o código do seu tema na aba Visual e mande para um amigo.",
         "Dica: versões marcadas com ✔ já estão baixadas e abrem na hora.",
@@ -1298,7 +1303,7 @@ public sealed partial class BeautifulWindow : Window
             return b;
         }
         quick.Children.Add(Quick("🧩  Procurar mods", () => NavigateTag("ModsNative")));
-        quick.Children.Add(Quick("🎨  Personalizar o visual", () => Navigate(VisualTab)));
+        quick.Children.Add(Quick("🎨  Personalizar o visual", () => NavigateTag("Visual")));
         quick.Children.Add(Quick("📁  Pasta do jogo", () => _main.LiteOpenFolder("")));
         quick.Children.Add(Quick("🌠  Estrela cadente", ShootingStar));
         var quickCard = Card(quick, 14, 14);
@@ -1399,7 +1404,39 @@ public sealed partial class BeautifulWindow : Window
     //  Aba Jogar
     // =====================================================================
 
-    private ProgressBar MakeBar()
+    // Barra de carregamento + o boneco da skin da pessoa correndo em cima dela (ver SkinRunner.cs).
+    private sealed class RunnerBar : Grid
+    {
+        public readonly ProgressBar Bar;
+        public readonly SkinRunner Runner;
+        private bool _open;
+
+        public RunnerBar(ProgressBar bar, double scale)
+        {
+            Bar = bar;
+            Runner = new SkinRunner { Scale = scale, Height = 0, VerticalAlignment = VerticalAlignment.Bottom };
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Children.Add(Runner);
+            Grid.SetRow(bar, 1);
+            Children.Add(bar);
+        }
+
+        // A faixa do boneco abre quando o jogo começa a carregar e fecha quando termina (some sem deixar buraco).
+        public void Open(bool open)
+        {
+            if (_open == open) return;
+            _open = open;
+            var to = open ? Runner.WantedHeight : 0;
+            Runner.BeginAnimation(HeightProperty,
+                new DoubleAnimation(to, TimeSpan.FromMilliseconds(open ? 260 : 200))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
+                });
+        }
+    }
+
+    private RunnerBar MakeBar(double scale = 2)
     {
         var bar = new ProgressBar
         {
@@ -1408,7 +1445,21 @@ public sealed partial class BeautifulWindow : Window
             Visibility = Visibility.Hidden
         };
         _bars.Add(bar);
-        return bar;
+        var rb = new RunnerBar(bar, scale);
+        _runnerBars.Add(rb);
+        return rb;
+    }
+
+    /// <summary>
+    /// Chamado pela janela principal quando o jogo já está pronto para abrir: o boneco corre até o fim da barra,
+    /// dá um tchauzinho e só então o Minecraft abre. Se não há barra à vista (outra aba), não espera nada.
+    /// </summary>
+    internal async Task PlayRunnerFinishAsync()
+    {
+        Tick();   // garante que o boneco já começou, mesmo que o jogo estivesse pronto rapidinho
+        var waits = _runnerBars.Where(r => r.IsVisible && r.Runner.Active).Select(r => r.Runner.FinishAsync()).ToList();
+        if (waits.Count == 0) return;
+        await Task.WhenAny(Task.WhenAll(waits), Task.Delay(7000));
     }
 
     private TextBlock MakeStatus()
@@ -1640,6 +1691,27 @@ public sealed partial class BeautifulWindow : Window
             }
         }
 
+        foreach (var rb in _runnerBars)
+        {
+            if (busy)
+            {
+                if (!rb.IsVisible) continue;                       // essa tela não está à vista: nem gasta
+                if (!rb.Runner.Active)
+                {
+                    var (png, slim) = _main.BeautyCurrentSkin();   // a skin de agora (pode ter trocado)
+                    rb.Runner.SetSkin(png, slim);
+                    rb.Open(true);
+                    rb.Runner.Begin();
+                }
+                rb.Runner.SetProgress(rb.Bar.IsIndeterminate || rb.Bar.Maximum <= 0 ? -1 : rb.Bar.Value / rb.Bar.Maximum);
+            }
+            else if (rb.Runner.Active)
+            {
+                rb.Runner.Stop();
+                rb.Open(false);
+            }
+        }
+
         if (busy != _wasBusy)
         {
             _wasBusy = busy;
@@ -1840,7 +1912,7 @@ public sealed partial class BeautifulWindow : Window
 
         var playStack = new StackPanel();
         playStack.Children.Add(barRow);
-        var pbar = MakeBar();
+        var pbar = MakeBar(1.5);
         pbar.Margin = new Thickness(0, 10, 0, 0);
         playStack.Children.Add(pbar);
         var pstatus = MakeStatus();
