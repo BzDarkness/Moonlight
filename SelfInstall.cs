@@ -23,6 +23,67 @@ internal static class SelfInstall
 
     public static string InstalledExe => IOPath.Combine(InstallDir, ExeName);
 
+    /// <summary>
+    /// Esconder uma cópia do launcher numa pasta do Windows é comportamento que antivírus estranham, então agora fica desligado:
+    /// o launcher roda de onde foi instalado (pelo instalador) ou de onde foi baixado. Só quem já usa a cópia escondida continua nela.
+    /// </summary>
+    private static readonly bool HideCopyInAppData = false;
+
+    /// <summary>Pasta onde o launcher está rodando.</summary>
+    private static string? CurrentDir
+    {
+        get
+        {
+            var cur = Environment.ProcessPath;
+            return string.IsNullOrWhiteSpace(cur) ? null : IOPath.GetDirectoryName(cur);
+        }
+    }
+
+    /// <summary>Verdadeiro se o launcher foi instalado pelo instalador (MoonlightLauncher-Setup.exe): existe o desinstalador ao lado.</summary>
+    public static bool InstalledBySetup
+    {
+        get
+        {
+            try { return CurrentDir is { } d && File.Exists(IOPath.Combine(d, "unins000.exe")); }
+            catch { return false; }
+        }
+    }
+
+    /// <summary>O atalho pode ser criado/mantido automaticamente? Só quando instalado pelo instalador ou na cópia antiga da pasta escondida.</summary>
+    public static bool AutoShortcutAllowed
+    {
+        get
+        {
+            try
+            {
+                var cur = Environment.ProcessPath;
+                return InstalledBySetup || (!string.IsNullOrEmpty(cur) && Same(cur, InstalledExe));
+            }
+            catch { return false; }
+        }
+    }
+
+    private static string ChoiceFile => IOPath.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "MoonlightLauncher", "install-choice.txt");
+
+    /// <summary>
+    /// O instalador deixa "atalho=1" ou "atalho=0" conforme a pessoa marcou na tela de tarefas. Lê uma vez e apaga o bilhete.
+    /// Devolve null se não há bilhete (abertura normal).
+    /// </summary>
+    public static bool? TakeInstallerShortcutChoice()
+    {
+        try
+        {
+            if (!File.Exists(ChoiceFile)) return null;
+            var text = File.ReadAllText(ChoiceFile);
+            try { File.Delete(ChoiceFile); } catch { /* fica para a próxima */ }
+            if (text.Contains("atalho=1")) return true;
+            if (text.Contains("atalho=0")) return false;
+            return null;
+        }
+        catch { return null; }
+    }
+
     private static bool Same(string a, string b) =>
         string.Equals(IOPath.GetFullPath(a), IOPath.GetFullPath(b), StringComparison.OrdinalIgnoreCase);
 
@@ -45,6 +106,7 @@ internal static class SelfInstall
         try
         {
             if (args.Contains("--sem-instalar")) return false;
+            if (!HideCopyInAppData) return false;   // roda de onde está (instalador ou pasta de download)
 
             var cur = Environment.ProcessPath;
             if (string.IsNullOrWhiteSpace(cur) || !File.Exists(cur)) return false;

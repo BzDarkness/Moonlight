@@ -2,6 +2,14 @@
 
 Launcher de Minecraft Java para Windows, feito em C# + WPF + CmlLib.Core.
 
+## Novidades da versão 1.10.2 — instalador e Discord Rich Presence 📦🎮
+
+- **Instalador de verdade (`MoonlightLauncher-Setup.exe`):** assistente branco com escolha de **idioma** (português, inglês ou espanhol), pasta e a opção **"Criar um atalho na área de trabalho"** (já vem marcada; é só desmarcar). No fim tem **"Abrir o Moonlight Launcher"**. Instala só para a sua conta, **sem pedir senha de administrador**, numa pasta normal (`%LocalAppData%\Programs\Moonlight Launcher`), aparece em **Configurações → Aplicativos** e pode ser desinstalado ali. Desinstalar não mexe nos seus mundos nem no `.minecraft`. O texto do próprio launcher continua em português.
+- **Menos "cara de vírus":** o launcher **parou de se copiar para uma pasta escondida** e de criar atalho sozinho. Quem baixa o `.exe` solto só ganha atalho se pedir em Ajustes. A atualização automática continua trocando o `.exe` na pasta onde ele está.
+- O GitHub Actions agora monta o instalador sozinho (Inno Setup) e anexa **os dois arquivos** na Release: `MoonlightLauncher.exe` (o auto-update usa) e `MoonlightLauncher-Setup.exe` (é este que você passa para os amigos). Código do instalador em `installer/MoonlightLauncher.iss`.
+- **Discord Rich Presence:** "Usando MoonlightLauncher" e "Jogando Minecraft Java Edition" no perfil do Discord (liga/desliga em Ajustes). Código em `DiscordRpc.cs`.
+- **Aviso do Windows (SmartScreen):** só some de vez com um certificado de assinatura de código. O instalador ajuda, mas não substitui isso.
+
 ## Novidades da versão 1.10.1 — Discord dentro de Conversas 🎮💬
 
 - **Nova parte "🎮 Discord" na aba Conversas (modo Beautiful):** no alto da aba há dois botões, **💬 Moonlight** (amigos e chat do launcher, igual a antes) e **🎮 Discord**. Em Discord, clique em **Conectar com o Discord**, entre na sua conta e use servidores, mensagens diretas e chamadas de voz sem sair do launcher.

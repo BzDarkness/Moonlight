@@ -119,7 +119,8 @@ public static class Updater
                     var name = a.TryGetProperty("name", out var n) ? n.GetString() ?? "" : "";
                     if (name.Equals(ExeName, StringComparison.OrdinalIgnoreCase)) { pick = a; break; }
                     // Se o nome saiu diferente (ex.: "MoonlightLauncher.(1).exe"), aceita o primeiro .exe.
-                    if (pick == null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) pick = a;
+                    if (pick == null && name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)
+                        && !name.Contains("Setup", StringComparison.OrdinalIgnoreCase)) pick = a;
                 }
                 if (pick is { } p)
                 {

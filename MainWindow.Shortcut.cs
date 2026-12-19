@@ -34,6 +34,8 @@ public partial class MainWindow
         try
         {
             if (!_state.DesktopShortcut) return false;
+            // Rodando solto da pasta de downloads: só cria atalho se a pessoa pedir em Ajustes (force).
+            if (!force && !SelfInstall.AutoShortcutAllowed) return false;
 
             var exe = DesktopShortcut.StableExePath();
             if (exe == null)

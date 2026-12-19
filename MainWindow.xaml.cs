@@ -103,6 +103,13 @@ public partial class MainWindow : Window
         });
 
         LoadState();
+        if (SelfInstall.TakeInstallerShortcutChoice() is { } wantShortcut) // o que a pessoa marcou no instalador
+        {
+            _state.DesktopShortcut = wantShortcut;
+            _state.ShortcutCreated = wantShortcut;
+            _state.ShortcutSig = "";
+            SaveState();
+        }
         DiscordRpc.Configure(_state.DiscordRpc);
         DiscordRpc.ShowLauncher(); // Discord: "Usando MoonlightLauncher"
         Loaded += OnLoaded;
